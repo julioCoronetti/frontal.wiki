@@ -8,5 +8,6 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
 ---
 
 ## 2. Estrutura da Documentação
-- [[Board-Roadmap]]: Planejamento das fases, objetivos centrais e backlog do projeto.
+- [[Agy-Architecture]]: Arquitetura geral, mapa técnico e camadas estruturais do `agy`.
+- [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).
