@@ -1,40 +1,23 @@
-# Roadmap e Arquitetura do Frontal
+# Visão e Objetivos do Frontal
 
 ## 1. Visão Geral
-Harness TUI em **Rust** para o Antigravity CLI (`agy`), operando sobre o protocolo oficial `stream-json` via pipes assíncronos (`stdin`/`stdout`).
+Construir um harness TUI em **Rust** para o Antigravity CLI (`agy`), consumindo seu protocolo headless `stream-json` via pipes assíncronos (`stdin`/`stdout`).
 
-### Diretrizes Centrais
-- **Desempenho e Determinismo:** Modelo *immediate-mode* (Ratatui + Crossterm) para eliminar engasgos de streaming e travamentos visuais.
-- **Simplicidade Inicial:** Paridade funcional com a velocidade e estabilidade do `agy` antes de introduzir complexidade gráfica.
-- **Evolução Modular:** Entrega faseada com arquitetura desacoplada.
+O projeto busca aliar a simplicidade, fluidez e estabilidade de execução do `agy` com recursos visuais e ergonômicos superiores de um harness moderno (como OpenCode e Claude Code).
 
 ---
 
-## 2. Stack Tecnológica
-- **Linguagem:** Rust (compilação estática, footprint de memória < 15 MB).
-- **Runtime Assíncrono:** `tokio` (orquestração de subprocessos e canais `mpsc`).
-- **Interface de Terminal:** `ratatui` + `crossterm` (viewport estável em alternate-screen).
-- **Protocolo:** `serde` + `serde_json` (parsing de NDJSON em tempo real).
-- **Buffer de Entrada:** `tui-textarea` (multiline, histórico e navegação por cursor).
+## 2. Meta do Projeto (Onde Queremos Chegar)
+- **Performance Nativa:** Execução em *immediate-mode* com Rust e Ratatui, garantindo 60 FPS e zero lag no consumo de streaming de tokens.
+- **Viewport Estável:** Ocupação total e controlada do terminal sem "empurrar" linhas ou poluir o scrollback do emulador.
+- **Estruturação Visual:** Separação clara entre mensagens do usuário, respostas do assistente, raciocínio colapsável (*thoughts*) e execuções de ferramentas (*tool calls*).
+- **Múltiplas Sessões:** Gerenciamento nativo de abas de conversação independentes.
+- **Navegação Dinâmica:** Modais centralizados flutuantes para alternância de modelo, esforço de raciocínio e diffs.
 
 ---
 
-## 3. Fases de Entrega
-
-### Fase 1: MVP Funcional (Paridade com `agy`)
-- Loop de eventos assíncrono com `tokio` e `crossterm`.
-- Spawn e controle de subprocesso `agy` com flags `--input-format stream-json --output-format stream-json`.
-- Parser tipado de eventos de streaming (`turn_start`, `stream_delta`, `step_update`, `turn_complete`).
-- Layout base de tela cheia: área de histórico rolável + input inferior com `tui-textarea`.
-- Tratamento de interrupção e saída limpa (`Ctrl+C`, `Ctrl+D`, `/exit`).
-
-### Fase 2: Estruturação Visual e Ergonomia
-- Blocos visuais distintos para usuário, assistente e ferramentas (*tool calls*).
-- Raciocínio colapsável (*thoughts*).
-- Formatação de Markdown e destaque de sintaxe em blocos de código.
-- Telemetria de turno: tempo de resposta e velocidade de geração (tok/s).
-
-### Fase 3: Recursos Avançados (Padrão OpenCode)
-- Múltiplas sessões em abas superiores (`Tabs` via `Ctrl+T` / `Tab`).
-- Diálogos modais centralizados flutuantes (`/model`, `/diff`, `/resume`).
-- Suporte a sequências ANSI OSC 52 para integração direta com clipboard do sistema.
+## 3. Ponto de Partida: Equiparação Técnica com o `agy`
+Antes de adicionar camadas visuais complexas, o foco inicial é atingir paridade técnica e funcional mínima com a estabilidade do `agy`:
+1. **Engenharia Reversa e Protocolo:** Analisar a fundo a estrutura de payloads, eventos e sinais enviados e recebidos pelo binário do `agy` em modo `stream-json`.
+2. **Subprocesso e IPC:** Orquestrar o ciclo de vida do processo de forma robusta e assíncrona, tratando cancelamentos (`Ctrl+C`), encerramento de turnos e pipes não-bloqueantes.
+3. **Interface Funcional Inicial:** Um cliente básico em terminal que permita digitar prompts, despachar turnos e exibir respostas de forma contínua e sem travamentos.
