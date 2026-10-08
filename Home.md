@@ -8,6 +8,7 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
 ---
 
 ## 2. Estrutura da Documentação
-- [[Agy-Architecture]]: Arquitetura geral, mapa técnico e camadas estruturais do `agy`.
+- [[Agy-Architecture]]: Arquitetura geral e visão holística do `agy`.
+- [[Agy-Backend]]: Especificação detalhada do motor Cortex, ciclo de turnos, ferramentas e persistência.
 - [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).
