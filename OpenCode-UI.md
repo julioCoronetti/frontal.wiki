@@ -337,12 +337,16 @@ O OpenCode implementa uma máquina de estados de teclado multicamadas com Leader
 - **Tokens de Cor Semânticos**: A interface `Theme` expõe mais de 40 tokens RGBA estruturados (`primary`, `accent`, `background`, `backgroundPanel`, `border`, `diffAddedBg`, `syntax*`, etc.).
 - **Catálogo de 33 Temas JSON**: Localizados em `src/theme/assets/` com validação de schema:
   `aura`, `ayu`, `carbonfox`, `catppuccin`, `catppuccin-frappe`, `catppuccin-macchiato`, `cobalt2`, `cursor`, `dracula`, `everforest`, `flexoki`, `github`, `gruvbox`, `kanagawa`, `lucent-orng`, `material`, `matrix`, `mercury`, `monokai`, `nightowl`, `nord`, `one-dark`, `opencode`, `orng`, `osaka-jade`, `palenight`, `rosepine`, `solarized`, `synthwave84`, `tokyonight`, `vercel`, `vesper`, `zenburn`.
-- **Syntax Highlighting Multi-Engine**:
-  - Destaque na TUI via **Tree-sitter WASM** para 34 linguagens configuradas em `parsers-config.ts` com consultas `.scm`.
-  - Suporte a Markdown nativo via elemento `<markdown>`.
-  - Suporte compartilhado a **Shiki** (`@shikijs/stream`, `@pierre/diffs`) para rendering web/UI.
+- **Motor de Syntax Highlighting da TUI (Tree-sitter WASM)**:
+  - Ao contrário das interfaces web/desktop que utilizam **Shiki** (`@shikijs/stream`), a TUI de terminal do OpenCode executa renderização de sintaxe de altíssima performance diretamente no buffer do terminal através do **OpenTUI integrado a WebAssembly (WASM)**.
+  - O arquivo `packages/tui/src/parsers-config.ts` configura 34 gramáticas compiladas em `.wasm` (Rust, Python, Go, TypeScript, C++, Bash, etc.) e compila dinamicamente consultas de captura de sintaxe (`highlights.scm`, `locals.scm`) originárias do ecossistema Neovim/Tree-sitter.
+  - Suporte a Markdown nativo e renderização de blocos de código com streaming incremental sem repintura completa do terminal.
 
-### E. O Visualizador de Diffs (`DiffViewer`)
+### E. Terminal Embutido e Conexão PTY Segura
+- **Renderização de Terminal PTY**: Componentes de terminal embutidos na TUI (`TerminalView`) interagem com o daemon do backend através de conexões WebSocket dedicadas.
+- **Handshake de Autenticação com Ticket**: Para blindar a conexão contra hijacking e acessos não autorizados locais, a TUI realiza uma chamada HTTP prévia para `POST /api/pty/:ptyID/connect-token`. O ticket de uso único emitido é repassado no parâmetro de consulta `?ticket=` e validado pelo servidor via cabeçalho `x-opencode-ticket`, estabelecendo a ponte de I/O em tempo real.
+
+### F. O Visualizador de Diffs (`DiffViewer`)
 Localizado em `src/feature-plugins/system/diff-viewer.tsx`:
 1. **Modos de Diff**:
    - `"git"`: Diff da working tree contra `HEAD` com 12 linhas de contexto.

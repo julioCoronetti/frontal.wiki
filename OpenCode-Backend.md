@@ -122,7 +122,7 @@ O catálogo de ferramentas nativas é gerenciado pelo `ToolRegistry` (`packages/
 | `question` | `src/tool/question.ts` | Apresentação de formulários de perguntas interativas síncronas com opções pré-definidas ou campo livre. |
 | `plan` | `src/tool/plan.ts` | Transição de modos de planejamento (`plan_enter` e `plan_exit`), ativando o perfil de agente somente leitura. |
 | `webfetch` / `websearch` | `src/tool/webfetch.ts`, `websearch.ts` | Scraping HTTP seguro de páginas web e integração de busca externa. |
-| `code-mode` | `src/tool/code-mode.ts` | Interpretador de código confinado (`@opencode-ai/codemode`) para manipulação programática de coleções de dados sem alocar ferramentas externas. |
+| `code-mode` (`execute`) | `src/tool/code-mode.ts` | Interpretador JavaScript/TypeScript confinado (`@opencode-ai/codemode`) para orquestrar e encadear múltiplas ferramentas MCP em um único script local, sob limites estritos de tempo (`timeoutMs`), quantidade de chamadas (`maxToolCalls`) e bytes de saída (`maxOutputBytes`). |
 
 ### B. Bounding de Saída e Managed Tool Output Files (`truncate.ts`)
 
@@ -131,14 +131,17 @@ Para garantir que a saída de comandos de terminal ou leituras de grandes arquiv
 1. **Limites Padrão de Bounding**:
    - Limite de linhas: `MAX_LINES = 2000`.
    - Limite de bytes: `MAX_BYTES = 50 * 1024` (50 KB UTF-8).
-2. **Estratégia de Truncamento Bilateral**:
+2. **Estratégia de Truncamento Unilateral**:
    - Caso o texto da ferramenta ultrapasse qualquer um dos dois limites, o `Truncate.Service` intercepta o resultado.
-   - Preserva o cabeçalho (início da saída) e o rodapé (fim da saída), inserindo no centro um aviso explícito de omissão indicando a quantidade de linhas e bytes ocultados.
-3. **Persistência em Arquivo Gerenciado (`Managed Tool Output File`)**:
-   - O conteúdo textual completo e íntegro que foi descartado da janela de contexto é gravado em disco no diretório temporário gerenciado (`TRUNCATION_DIR`), sob o nome único `tool_<id>`.
-   - Um link/caminho absoluto tipado para o arquivo temporário é injetado no resultado da ferramenta.
-   - O modelo de linguagem tem autonomia para utilizar a ferramenta `read` apontando para esse arquivo caso necessite examinar partes específicas que sofreram truncamento.
-   - Arquivos temporários possuem política de expiração automática de 7 dias (`RETENTION = Duration.days(7)`).
+   - Aplica corte estritamente unilateral conforme a direção configurada (`direction: "head" | "tail"`, padrão `"head"`).
+   - Se for `"head"`, preserva as primeiras linhas até o limite e descarta o restante, anexando: `\n\n...<removed> <bytes|lines> truncated...\n\n<hint>`.
+3. **Delegação Inteligente ao Subagente Explore**:
+   - O truncamento injeta no prompt uma diretriz contextual explícita:
+     - Se o agente possui a ferramenta `task`, orienta a despachar o subagente `explore` para consultar o arquivo gerenciado usando `grep` e `read` paginado com offset/limit, advertindo: *"Do NOT read the full file yourself - delegate to save context."*.
+     - Caso contrário, instrui o agente principal a usar `grep` ou `read` com offset/limit.
+4. **Persistência em Arquivo Gerenciado (`Managed Tool Output File`)**:
+   - O conteúdo textual completo e íntegro descartado é gravado em disco no diretório temporário gerenciado (`TRUNCATION_DIR`), sob o nome único `tool_<id>`.
+   - Arquivos temporários possuem política de limpeza periódica com expiração após 7 dias (`RETENTION = Duration.days(7)`).
 
 ### C. Subagentes Concorrentes (`task.ts`)
 
@@ -157,15 +160,21 @@ O OpenCode fornece um mecanismo nativo de reversão de código sem depender de c
 ### A. O Repositório Git Sombra (Shadow Git Directory)
 - Para cada projeto e worktree, o OpenCode cria um repositório Git isolado em:
   `~/.local/share/opencode/snapshot/<project_id>/<worktree_hash>`
-- Comandos Git internos utilizam as flags `--git-dir <gitdir>` e `--work-tree <worktree>`, sem tocar no diretório `.git` original do projeto.
-- A cada início de passo (`step-start`), o estado do worktree é rastreado chamando `snap.track()`.
-- Ao término do passo (`step-finish`), a função `snap.patch()` calcula o diff das modificações realizadas pelas ferramentas e gera uma parte durável do tipo `patch` associada à mensagem.
+- **Git Alternates (Zero Duplicação de Objetos)**:
+  - O repositório sombra grava `objects/info/alternates` apontando para o `.git/objects` do repositório original. Isso permite referenciar blobs existentes sem duplicar armazenamento em disco.
+- **Git Plumbing Puro (Zero Commits)**:
+  - Não são gerados commits nem movidas referências de branches (`HEAD`, `refs/heads/*`).
+  - A cada início de passo (`step-start`), o estado é capturado com `snap.track()`, que executa `git write-tree` para obter o hash SHA-1 da árvore de diretórios.
+  - Para calcular diffs do turno (`snap.patch()`), executa `git diff --cached --no-ext-diff <hash> -- .`.
+- **Filtro de Arquivos Volumosos**:
+  - Arquivos superiores a 2 MB (`limit = 2 * 1024 * 1024`) são automaticamente ignorados e excluídos do snapshot para evitar overhead de I/O.
 
 ### B. Mecânica de Reversão (`SessionRevert`)
 - **Operação de Reversão (`revert`)**:
   1. O usuário ou agente solicita o rollback informando o `sessionID` e o `messageID` (ou `partID`) alvo.
   2. O `SessionRevert` verifica que a sessão não está em execução (`assertNotBusy`).
-  3. Recupera o snapshot registrado na mensagem alvo e executa `snap.restore(snapshot)` e `snap.revert(patches)`.
+  3. Recupera o snapshot registrado e executa restauração atômica via Git Plumbing:
+     `git read-tree <snapshot>` seguido de `git checkout-index -a -f`.
   4. O estado dos arquivos no disco físico é restaurado exatamente ao ponto anterior à alteração.
   5. Um registro de reversão é salvo na sessão com os diffs computados e o evento `Session.Event.Diff` é emitido.
 - **Operação de Desfazer Reversão (`unrevert`)**:
@@ -173,15 +182,15 @@ O OpenCode fornece um mecanismo nativo de reversão de código sem depender de c
 
 ---
 
-## 6. Persistência Relacional e Event Sourcing (SQLite + Drizzle ORM)
+## 6. Persistência Relacional, CQRS-lite e Compactação (SQLite + Drizzle ORM)
 
 O OpenCode utiliza um banco relacional **SQLite** com WAL gerenciado via **Drizzle ORM** (`@opencode-ai/effect-drizzle-sqlite`) como única fonte de verdade.
 
-### A. Estrutura do Esquema Relacional
+### A. Estrutura do Esquema Relacional e Projeções
 
 ```
 +--------------------------------------------------------------------------+
-| ESQUEMA DE PERSISTÊNCIA RELACIONAL (SQLite)                              |
+| ESQUEMA DE PERSISTÊNCIA RELACIONAL (SQLite & CQRS-lite)                  |
 |                                                                          |
 |  +------------------+         +---------------------+                    |
 |  |     project      |-------->|  project_directory  |                    |
@@ -203,20 +212,33 @@ O OpenCode utiliza um banco relacional **SQLite** com WAL gerenciado via **Drizz
 |         | 1:N                            | 1:N                    | 1:1  |
 |         v                                v                        v      |
 |  +---------------+             +-------------------+    +--------------+ |
-|  | session_input |             |  session_message  |    |session_epoch | |
+|  | session_input |             |      message      |    |session_epoch | |
 |  | (id, prompt,  |             | (id, session_id,  |    | (session_id, | |
-|  |  delivery,    |             |  type, seq, data) |    |  baseline,   | |
+|  |  delivery,    |             |  data, created_at)|    |  baseline,   | |
 |  |  admitted_seq,|             +---------+---------+    |  snapshot)   | |
 |  |  promoted_seq)|                       |              +--------------+ |
 |  +---------------+                       | 1:N                           |
 |                                          v                               |
-|                                +-------------------+                     |
-|                                |       part        |                     |
-|                                | (id, message_id,  |                     |
-|                                |  type, data)      |                     |
+|  +-----------------------+     +-------------------+                     |
+|  |    session_message    |     |       part        |                     |
+|  | (id, session_id, type,|     | (id, message_id,  |                     |
+|  |  seq, data: JSON)     |     |  session_id, data)|                     |
+|  +-----------------------+     +-------------------+                     |
+|                                                                          |
+|  +-----------------------+     +-------------------+                     |
+|  |    event_sequence     |---->|       event       |                     |
+|  | (aggregate_id, seq)   | 1:N | (id, aggregate_id,|                     |
+|  +-----------------------+     |  seq, type, data) |                     |
 |                                +-------------------+                     |
 +--------------------------------------------------------------------------+
 ```
+
+1. **Modelo Duplo (CQRS-lite)**:
+   - **Histórico V1 (`message` e `part`)**: Tabela relacional clássica onde cada registro em `part` referencia estritamente `message_id` com deleção em cascata.
+   - **Histórico V2 (`session_message`)**: Tabela otimizada onde a mensagem completa é armazenada como documento JSON estruturado na coluna `data`, indexada por `(session_id, seq)` e `(session_id, type, seq)`. Não há dependência de chave estrangeira com a tabela `part`.
+2. **Motor de Projeção (`projector.ts`)**:
+   - Conforme eventos ocorrem na sessão, o serviço `SessionProjector` consome o fluxo e atualiza as tabelas de projeção (`session_message`, `session`).
+   - Consultas de histórico, reversão e renderização (TUI e REST) operam diretamente como `SELECT` indexados nas tabelas de projeção, eliminando o custo de reconstruir agregadores do zero via replay.
 
 ### B. Event Sourcing Estrito e Resiliência de Transporte
 
@@ -227,6 +249,20 @@ O subsistema de eventos em `packages/core/src/event.ts` implementa Event Sourcin
    - O endpoint público `sessions.events({ sessionID, after })` aceita o parâmetro de cursor `after`.
    - Ao reconectar após uma queda de conexão de rede, o cliente informa o último número sequencial processado (`after = 42`).
    - O backend executa `readAggregate` consultando `WHERE aggregate_id = :sessionID AND seq > :after ORDER BY seq ASC`, transmitindo imediatamente todos os eventos que o cliente perdeu no período de desconexão.
+
+### C. Compactação de Histórico em Dois Níveis (`compaction.ts`)
+
+O OpenCode resolve a saturação de contexto através de uma estratégia progressiva em dois estágios:
+
+1. **Estágio 1: Pruning Cirúrgico de Ferramentas Antigas**:
+   - Antes de invocar o LLM de sumarização, o motor percorre o histórico identificando chamadas de ferramentas concluídas fora do orçamento recente (`preserveRecentBudget`).
+   - Registra o timestamp `part.state.time.compacted = Date.now()` e substitui o payload bruto da ferramenta pela string constante:
+     `"[Old tool result content cleared]"`
+   - Esta limpeza prévia reduz em até 70% os tokens consumidos sem perder a rastreabilidade estrutural dos parâmetros invocados.
+2. **Estágio 2: Sumarização Estruturada via LLM**:
+   - Aciona o modelo de compactação (pequeno e rápido) utilizando prompt instruído para resumir objetivos alcançados, arquivos tocados e próximos passos.
+   - O plugin hook `"experimental.session.compacting"` permite injetar contexto de domínio ou substituir o prompt padrão.
+   - Ao concluir, gera uma nova mensagem de continuação sintética durável e avança a linha de base de contexto (`SessionContextEpoch`).
 
 ---
 
@@ -275,12 +311,25 @@ const AUTO: CachePolicyObject = {
 - **Provedores com Cache Implícito**: Provedores como OpenAI e Google Gemini realizam correspondência de prefixo automaticamente; o OpenCode preserva a ordem exata de prefixo sem emitir marcadores sintéticos.
 - **Provedores com Marcadores Inline**: Para Anthropic (`anthropic-messages`) e AWS Bedrock (`bedrock-converse`), o módulo injeta explicitamente o cabeçalho efêmero `CacheHint({ type: "ephemeral" })` nos três limites estratégicos definidos na política `AUTO`.
 
+### C. Máquina de Retentativas de Streaming e Resiliência a Overflow (`retry.ts`)
+O processador de streaming (`SessionProcessor` e `SessionRetry`) implementa uma máquina de estados robusta para tolerância a falhas transitórias em requisições de LLM:
+1. **Política de Backoff Exponencial com Jitter**:
+   - `RETRY_INITIAL_DELAY = 2000` ms (2 segundos).
+   - `RETRY_BACKOFF_FACTOR = 2`.
+   - `RETRY_JITTER_FACTOR = 0.25` (jitter estocástico de 25% para prevenir tempestades de requisições sincronizadas).
+   - `RETRY_MAX_RETRIES = 5` (máximo de 5 tentativas).
+2. **Respeito a Cabeçalhos Upstream**:
+   - Analisa `retry-after-ms` e `retry-after` (em segundos ou timestamp HTTP), respeitando a janela estrita do provedor antes de tentar novamente.
+3. **Conversão de ContextOverflow em Auto-Compactação**:
+   - Erros de saturação de contexto (`SessionV1.ContextOverflowError`) **não são retentados** via backoff.
+   - O processador intercepta o erro e ativa imediatamente `ctx.needsCompaction = true`, engatilhando a máquina de compactação automática da sessão sem falhar o turno do usuário.
+
 ---
 
-## 9. Subprocessos e PTY (Pseudo-Terminais Interativos)
+## 9. Subprocessos, PTY e Protocolo MCP
 
+### A. Subprocessos e PTY (Pseudo-Terminais Interativos)
 O subsistema `Pty` (`packages/core/src/pty.ts`) gerencia processos interativos em background:
-
 1. **Multiplexação de Terminais**: Utiliza `@lydell/node-pty` encapsulado em serviços Effect para criar processos com pseudo-terminais reais associados a um `PtyID`.
 2. **Buffer Rotativo em Memória**: Mantém um buffer circular de até 2 MB (`BUFFER_LIMIT = 1024 * 1024 * 2`) por terminal ativo.
 3. **Anexação por Cursor Absoluto (`AttachInput`)**:
@@ -288,6 +337,17 @@ O subsistema `Pty` (`packages/core/src/pty.ts`) gerencia processos interativos e
    - Permite que novos observadores recebam a reprodução histórica desde um cursor específico (`cursor`), ativando em seguida o stream síncrono de chunks ao vivo via `onData(chunk)`.
 4. **Política de Retenção de Terminais Encerrados**:
    - Terminais finalizados permanecem acessíveis para consulta de status, código de saída e buffers até o limite de 25 instâncias (`EXITED_LIMIT = 25`), evitando vazamentos de memória por processos zumbis abandonados.
+5. **Segurança contra Hijacking de Terminal**:
+   - Abertura de WebSocket para o terminal exige obtenção prévia de ticket temporário (`POST /api/pty/:ptyID/connect-token`) e inclusão do token na URL (`?ticket=...`), além do cabeçalho `x-opencode-ticket`.
+
+### B. Arquitetura Multi-Transporte de MCP (`packages/opencode/src/mcp`)
+O OpenCode conecta ferramentas externas através da biblioteca oficial `@modelcontextprotocol/sdk`:
+1. **Clientes Multi-Transporte**:
+   - `StdioClientTransport`: Executa executáveis MCP locais via pipe `stdin`/`stdout`.
+   - `SSEClientTransport`: Conexão com servidores MCP remotos via Server-Sent Events.
+   - `StreamableHTTPClientTransport`: Transporte HTTP bidirecional com suporte a streaming contínuo.
+2. **Servidor Embutido de Autenticação OAuth (`McpOAuthCallback`)**:
+   - Servidor HTTP dedicado na rota `/mcp/oauth/callback` que escuta em porta dedicada para gerenciar trocas de token OAuth de ferramentas MCP terceiras.
 
 ---
 
@@ -298,9 +358,9 @@ A engenharia reversa do backend do OpenCode fornece decisões arquiteturais madu
 | Subsistema do OpenCode | Implementação no OpenCode | Equivalente Recomendado para o Frontal (Rust) |
 | :--- | :--- | :--- |
 | **Orquestração Assíncrona** | Effect-TS (`Effect`, `Fiber`, `Scope`) | Tokio Runtime (`tokio::task`, `tokio::select!`, `CancellationToken`) |
-| **Banco de Dados** | SQLite WAL via Drizzle ORM | SQLite WAL via `rusqlite` com transações imediatas |
+| **Banco de Dados** | SQLite WAL via Drizzle ORM (CQRS-lite) | SQLite WAL via `rusqlite` com transações imediatas |
 | **Streaming e Eventos** | SSE com sequenciamento `seq` | Broadcast channels (`tokio::sync::broadcast`) e NDJSON pipes |
-| **Isolamento de Snapshots** | Shadow Git dir (`~/.local/share/opencode/snapshot`) | Repositório Git sombra embutido via `git2-rs` |
-| **Bounding de Ferramentas** | Truncamento bilateral + dump em disco de 50 KB | Bounding em streaming via buffer circular + gravação tempfile |
+| **Isolamento de Snapshots** | Shadow Git dir com Git Alternates e Plumbing | Repositório Git sombra embutido via `git2-rs` |
+| **Bounding de Ferramentas** | Truncamento unilateral + dump em disco de 50 KB | Bounding em streaming via buffer circular + gravação tempfile |
 | **Doom Loop Protection** | Limiar de 3 chamadas idênticas consecutivas | Análise de janela deslizante no histórico recente de tool calls |
 | **Subprocessos de Terminal** | Node-PTY com buffer de 2 MB | PTY assíncrono via crate `portable-pty` |

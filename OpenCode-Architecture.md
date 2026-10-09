@@ -200,7 +200,7 @@ Diferente do `agy`, que utiliza arquivos JSON em disco e um banco leve para sum�
 
 ```
 +--------------------------------------------------------------------------+
-| ESQUEMA RELACIONAL DO OPENCODE (SQLite)                                  |
+| ESQUEMA RELACIONAL DO OPENCODE (SQLite & CQRS-lite)                      |
 |                                                                          |
 |  +------------------+        +------------------+        +-------------+ |
 |  |     project      |------->|    workspace     |------->|   session   | |
@@ -220,19 +220,30 @@ Diferente do `agy`, que utiliza arquivos JSON em disco e um banco leve para sum�
 |         |            +---------------+                                   |
 |         | 1:N                                                            |
 |         v                                                                |
-|  +-------------+     +------------------+    +---------------------+     |
-|  |    part     |     |  event_sequence  |--->|        event        |     |
-|  | (id, data,  |     | (aggregate_id,   | 1:N| (id, aggregate_id,  |     |
-|  |  message_id)|     |  seq, owner_id)  |    |  seq, type, data)   |     |
-|  +-------------+     +------------------+    +---------------------+     |
+|  +-------------+     +-----------------------+    +--------------------+ |
+|  |    part     |     |    session_message    |    |   event_sequence   | |
+|  | (id, data,  |     | (id, session_id, type,|    | (aggregate_id, seq,| |
+|  |  message_id)|     |  seq, data: JSON)     |    |  owner_id)         | |
+|  +-------------+     +-----------------------+    +---------+----------+ |
+|                                                             |            |
+|                                                             | 1:N        |
+|                                                             v            |
+|                                                   +--------------------+ |
+|                                                   |       event        | |
+|                                                   | (id, aggregate_id, | |
+|                                                   |  seq, type, data)  | |
+|                                                   +--------------------+ |
 +--------------------------------------------------------------------------+
 ```
 
 1. **`session`**: Armazena metadados da sessão, projeto associado, diretório de trabalho, tokens consumidos e custos monetários acumulados.
 2. **`session_input`**: Fila de entrada de prompts pendentes e registrados.
 3. **`session_context_epoch`**: Rastreia a linha de base de contexto ativa e o snapshot associado para controle de cache.
-4. **`message` e `part`**: Modelo de mensagens decomposto em partes individuais (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`), permitindo atualizações parciais atômicas sem sobrescrever mensagens inteiras.
-5. **`event_sequence` e `event`**: Arquitetura orientada a Event Sourcing. Todos os eventos gerados possuem identificadores sequenciais estritos (`seq`), permitindo replicação precisa e reconexão sem perda de estado.
+4. **Modelo Relacional Dual (CQRS-lite)**:
+   - **Histórico V1 (`message` e `part`)**: A tabela `part` referencia `message.id` via chave estrangeira em cascata, decompondo mensagens em partes individuais (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`).
+   - **Histórico V2 (`session_message`)**: Armazena a mensagem consolidada com seu número sequencial (`seq`) e o payload completo serializado em formato JSON tipado na coluna `data`. Não possui chave estrangeira para `part`.
+   - **Motor de Projeção (`projector.ts`)**: Conforme eventos brutos ocorrem, o projetor atualiza as tabelas de projeção (`session_message`, `session`). Consultas de leitura (API e TUI) operam diretamente sobre essas tabelas projetadas, dispensando replays custosos de eventos.
+5. **`event_sequence` e `event`**: Arquitetura orientada a Event Sourcing estrito. Todos os eventos gerados possuem identificadores sequenciais monótonos (`seq`), permitindo replicação gapless e reconexão segura via SSE através do cursor `after`.
 
 ---
 
@@ -254,13 +265,14 @@ O OpenCode fornece um catálogo nativo de ferramentas executadas localmente pelo
 | `question` | Exibição de perguntas interativas para o usuário. |
 | `plan_enter` / `plan_exit` | Transição de modos de planejamento estruturado. |
 | `webfetch` / `websearch` | Consulta e scraping de conteúdo web. |
-| `code-mode` | Execução confinada de scripts para automações locais complexas. |
+| `code-mode` (`execute`) | Interpretador TypeScript confinado (`@opencode-ai/codemode`) para encadear múltiplas ferramentas MCP em um único script local sob limites de tempo e chamadas. |
 
 ### Política de Truncamento e Managed Tool Output Files
-- Para impedir a saturação descontrolada da janela de contexto, saídas textuais excessivas são interceptadas pelo `ToolRegistry`.
-- Um limite máximo configurável de linhas ou bytes UTF-8 é aplicado.
-- **Truncamento Bilateral**: A ferramenta preserva o início e o fim da saída, inserindo uma mensagem de omissão no meio.
-- **Managed Tool Output File**: O conteúdo bruto integral descartado é gravado em um arquivo temporário em disco sob o diretório gerenciado do OpenCode. O modelo recebe o caminho do arquivo caso precise inspecionar partes omitidas.
+- Para impedir a saturação descontrolada da janela de contexto, saídas textuais excessivas são interceptadas pelo `Truncate.Service` (`packages/opencode/src/tool/truncate.ts`).
+- Limites padrão: `maxLines = 2000` linhas ou `maxBytes = 50 * 1024` (50 KB UTF-8).
+- **Truncamento Unilateral**: O truncamento opera com direção explícita (`direction: "head" | "tail"`, padrão `"head"`). Se ultrapassar os limites, preserva estritamente o início (ou fim), descartando o restante e anexando a contagem de linhas/bytes omitidos.
+- **Delegação ao Subagente Explore**: O truncamento injeta no retorno da ferramenta uma instrução explícita ao modelo: se a ferramenta `task` estiver disponível, o modelo é instruído a despachar o subagente `explore` para consultar o arquivo gerenciado usando `grep` e `read` paginado com offset/limit, prevenindo o esgotamento do contexto principal.
+- **Managed Tool Output File**: O conteúdo integral descartado é gravado em disco sob o diretório temporário gerenciado (`tool_<id>`), com expiração automática após 7 dias.
 
 ---
 
@@ -287,6 +299,28 @@ A execução de ações no OpenCode é estritamente regulada pelo motor de autor
 | `plan` | Primário | Modo de análise arquitetural. Todas as ferramentas de edição de código são desativadas (`deny`); escrita restrita a `.opencode/plans/*.md`. |
 | `general` | Subagente | Agente utilitário para tarefas concorrentes e pesquisas delegadas pelo agente principal via ferramenta `task`. |
 | `explore` | Subagente | Agente somente leitura para exploração rápida de repositórios e busca de documentação. |
+
+### Segurança de Transporte de PTY (WebSockets Anti-Hijacking)
+Para mitigar riscos de sequestro de terminal (Cross-Site WebSocket Hijacking):
+1. **Handshake via Ticket Temporário**: Clientes da TUI ou web não se conectam diretamente ao socket do PTY. Requerem uma chamada prévia autenticada: `POST /api/pty/:ptyID/connect-token`.
+2. **Validação Estrita de Origem e Token**: A rota de upgrade do WebSocket (`GET /pty/:ptyID/connect?ticket=...`) valida a presença do ticket em memória e o cabeçalho interno `x-opencode-ticket`, rejeitando requisições sem credencial ou com CORS inválido.
+
+### Ciclo de Extensibilidade e Hooks de Plugins (`@opencode-ai/plugin`)
+O OpenCode expõe um ciclo de interceptação programática via interface `Hooks`:
+- `"chat.params"`: Modificação dinâmica dos parâmetros do LLM (`temperature`, `topP`, `topK`, `maxOutputTokens`) antes do despacho do turno.
+- `"chat.headers"`: Injeção de headers HTTP adicionais para requisições a provedores de modelos.
+- `"permission.ask"`: Interceptação e decisão programática sobre pedidos de autorização de ferramentas.
+- `"shell.env"`: Injeção de variáveis de ambiente personalizadas em subprocessos de terminal gerados pela ferramenta `shell` ou PTY.
+- `"experimental.session.compacting"`: Injeção de contexto específico de domínio antes do início da compactação de histórico por LLM.
+- `"experimental.compaction.autocontinue"`: Habilitação ou supressão da mensagem sintética de continuação do usuário após compactação bem-sucedida.
+- `"tool.definition"`: Reescrita dinâmica de descrições e esquemas de parâmetros das ferramentas expostas ao modelo.
+
+### Arquitetura MCP Multi-Transporte e Fluxo OAuth
+O subsistema de Model Context Protocol (`packages/opencode/src/mcp`) suporta múltiplos transportes de comunicação:
+1. `StdioClientTransport`: Comunicação com binários locais via `stdin`/`stdout`.
+2. `SSEClientTransport`: Conexão com servidores MCP remotos via Server-Sent Events.
+3. `StreamableHTTPClientTransport`: Transporte HTTP streaming de baixa latência.
+4. **Servidor Embutido de OAuth Callback**: O OpenCode inicializa um listener HTTP embutido (`/mcp/oauth/callback`) em porta configurável para receber redirecionamentos de autorização de ferramentas MCP remotas, capturando tokens de acesso e refresh automaticamente.
 
 ---
 

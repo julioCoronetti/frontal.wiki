@@ -29,12 +29,12 @@ A documentação do OpenCode está estruturada em páginas técnicas especializa
 ### B. Ciclo de Turnos, Ferramentas e Bounding
 - O motor de turnos (`SessionPrompt.run`) coordena o ciclo agêntico, detectando automaticamente condições de parada, estouro de contexto e laços infinitos (*Doom Loops*).
 - O `SessionProcessor` consome eventos brutos de streaming e grava deltas em tempo real no SQLite, decompondo mensagens em partes atômicas (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`).
-- Saídas de ferramentas excessivas sofrem truncamento bilateral aos limites de 2000 linhas ou 50 KB, gravando o conteúdo integral em disco (`Managed Tool Output Files`) com retenção de 7 dias.
+- Saídas de ferramentas excessivas sofrem truncamento unilateral (`head` ou `tail`, padrão `head`) ao atingirem 2000 linhas ou 50 KB, gravando o conteúdo integral em disco (`Managed Tool Output Files`) com retenção de 7 dias e instruindo o modelo a delegar a exploração ao subagente `explore` via `grep` e `read` paginado.
 - *Consulte o detalhamento completo em:* **[[OpenCode-Backend]]**
 
 ### C. Persistência Relacional, Snapshots e Event Sourcing
-- Utiliza **SQLite** gerenciado via **Drizzle ORM** com modelagem relacional completa e Event Sourcing estrito indexado por agregador (`seq`), permitindo reconexão SSE gapless com replay de eventos via parâmetro `after`.
-- Implementa um repositório Git sombra para capturar snapshots de arquivos a cada passo, viabilizando operações seguras de reversão (*undo/redo*) sem poluir o histórico de commits do usuário.
+- Utiliza **SQLite** gerenciado via **Drizzle ORM** com arquitetura CQRS-lite: Event Sourcing estrito indexado por agregador (`seq`) para streaming SSE gapless e tabelas relacionais projetadas (`session_message`, `part`) para consultas de leitura de alta performance.
+- Implementa um repositório Git sombra operado via Git Plumbing puro (`git write-tree`, `git read-tree`, `git checkout-index`) e Git Alternates para capturar snapshots sem criar commits nem duplicar objetos em disco, ignorando arquivos acima de 2 MB.
 - *Consulte o detalhamento completo em:* **[[OpenCode-Backend]]**
 
 ### D. Apresentação Reativa e Interface de Terminal (TUI)
