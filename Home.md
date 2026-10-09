@@ -16,6 +16,7 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
   - [[Agy-UI]]: Dossiê técnico da interface TUI (Bubble Tea, 48 modelos, keybindings, EditArea e viewports).
 - **[[OpenCode]]**: Página central de especificações técnicas do OpenCode.
   - [[OpenCode-Architecture]]: Arquitetura geral, topologia de 34 pacotes, runtime Effect-TS, modelo de processos (Worker RPC), ciclo de contexto (`CONTEXT.md`) e banco SQLite relacional.
+  - [[OpenCode-Backend]]: Motor de turnos (`SessionPrompt.run`), streaming (`SessionProcessor`), catálogo de ferramentas, bounding de 50 KB, shadow Git snapshots, Event Sourcing e cache de prompt.
 
 ### Projeto e Planejamento
 - [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.

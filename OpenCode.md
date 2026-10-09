@@ -13,7 +13,7 @@ A documentação do OpenCode está estruturada em páginas técnicas especializa
 | Subpágina | Escopo Principal | Tópicos Cobertos |
 | :--- | :--- | :--- |
 | **[[OpenCode-Architecture]]** | **Estrutura Geral & Como Funciona** | Topologia do monorepo (34 pacotes em `packages/`), arquitetura bi-processo (Main TUI + Worker Thread via RPC in-memory), modos operacionais (`tui`, `mini`, `run`, `serve`, `attach`, `acp`), runtime Effect-TS, modelo canônico de contexto (`CONTEXT.md`), banco SQLite relacional, políticas de segurança e comparativo direto com o `agy`. |
-| *OpenCode-Backend* | *Motor de Execução, Sessões & Ferramentas* | *(Fase subsequente de documentação)* |
+| **[[OpenCode-Backend]]** | **Motor de Execução, Sessões & Ferramentas** | Ciclo de turnos agênticos (`SessionPrompt.run`), processador de streaming (`SessionProcessor`), catálogo nativo de ferramentas, sistema de bounding de saída (`truncate.ts`), snapshots com shadow Git dir, mecanismo de reversão (`SessionRevert`), Event Sourcing estrito (`seq`) e abstração LLM com cache de prompt. |
 | *OpenCode-UI* | *Interface TUI, OpenTUI & Reatividade SolidJS* | *(Fase subsequente de documentação)* |
 
 ---
@@ -26,18 +26,19 @@ A documentação do OpenCode está estruturada em páginas técnicas especializa
 - Quando configurado com `--port` ou `--serve`, o backend expõe um servidor HTTP/SSE real com autenticação por token, viabilizando anexação remota (`opencode attach`).
 - *Consulte o detalhamento completo em:* **[[OpenCode-Architecture]]**
 
-### B. Gestão Canônica de Contexto e Cache de Prompt
-- As instruções de contexto (`System Context`) são decompostas em fontes independentes e tipadas (`Context Sources`).
-- Linhas de base imutáveis (`Baseline System Context`) delimitam épocas de contexto (`Context Epoch`) para maximizar o reaproveitamento de cache nos provedores de LLM.
-- Alterações ambientais durante a sessão são admitidas apenas em fronteiras seguras de turno (`Safe Provider-Turn Boundary`) e registradas como mensagens cronológicas duráveis (`Mid-Conversation System Messages`).
-- *Consulte o detalhamento completo em:* **[[OpenCode-Architecture]]**
+### B. Ciclo de Turnos, Ferramentas e Bounding
+- O motor de turnos (`SessionPrompt.run`) coordena o ciclo agêntico, detectando automaticamente condições de parada, estouro de contexto e laços infinitos (*Doom Loops*).
+- O `SessionProcessor` consome eventos brutos de streaming e grava deltas em tempo real no SQLite, decompondo mensagens em partes atômicas (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`).
+- Saídas de ferramentas excessivas sofrem truncamento bilateral aos limites de 2000 linhas ou 50 KB, gravando o conteúdo integral em disco (`Managed Tool Output Files`) com retenção de 7 dias.
+- *Consulte o detalhamento completo em:* **[[OpenCode-Backend]]**
 
-### C. Persistência Relacional Estruturada
-- Ao contrário do modelo puramente baseado em arquivos JSON e texto linear, o OpenCode utiliza um banco relacional **SQLite** com WAL gerenciado via **Drizzle ORM**.
-- O modelo decompõe mensagens em partes atômicas (`part`) e implementa Event Sourcing estrito com identificadores sequenciais (`seq`) por agregador, garantindo reprodução determinística e auditoria.
-- *Consulte o detalhamento completo em:* **[[OpenCode-Architecture]]**
+### C. Persistência Relacional, Snapshots e Event Sourcing
+- Utiliza **SQLite** gerenciado via **Drizzle ORM** com modelagem relacional completa e Event Sourcing estrito indexado por agregador (`seq`), permitindo reconexão SSE gapless com replay de eventos via parâmetro `after`.
+- Implementa um repositório Git sombra para capturar snapshots de arquivos a cada passo, viabilizando operações seguras de reversão (*undo/redo*) sem poluir o histórico de commits do usuário.
+- *Consulte o detalhamento completo em:* **[[OpenCode-Backend]]**
 
 ---
 
 ## 3. Subpáginas Detalhadas
 - [[OpenCode-Architecture]]: Especificação da Estrutura Geral, Monorepo e Funcionamento do OpenCode.
+- [[OpenCode-Backend]]: Especificação do Motor de Execução, Turnos, Ferramentas e Persistência do OpenCode.
