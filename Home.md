@@ -1,9 +1,9 @@
 # Frontal - Terminal Harness
 
 ## 1. Visão Geral
-O Frontal é uma interface de terminal (TUI) para o Antigravity CLI (`agy`) e motores compatíveis com o protocolo `stream-json`.
+O Frontal é uma interface de terminal (TUI) desacoplada, de alta performance e assíncrona para o Antigravity CLI (`agy`) e motores compatíveis com o protocolo `stream-json`.
 
-O objetivo do projeto é construir um harness rápido, responsivo e determinístico, fornecendo uma experiência de uso simples e de alta performance como a do `agy`, com recursos estruturados de navegação e visualização.
+O objetivo do projeto é construir um harness rápido, responsivo e determinístico, combinando a performance e o desacoplamento do `agy` com as capacidades reativas, modulares e de persistência observadas no `OpenCode`.
 
 ---
 
@@ -11,9 +11,11 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
 
 ### Especificações de Referência
 - **[[Agy]]**: Página central de especificações técnicas do Antigravity CLI (`agy`).
-  - [[Agy-Architecture]]: Arquitetura geral, binário e protocolo `stream-json`.
-  - [[Agy-Backend]]: Especificação detalhada do motor Cortex, ciclo de turnos, ferramentas e persistência.
-  - [[Agy-UI]]: Dossiê técnico completo da interface TUI (Bubble Tea, 48 modelos visuais, keybindings, EditArea e viewports).
+  - [[Agy-Architecture]]: Arquitetura geral, binário Go e protocolo `stream-json`.
+  - [[Agy-Backend]]: Motor Cortex, ciclo de turnos, ferramentas, segurança e SQLite.
+  - [[Agy-UI]]: Dossiê técnico da interface TUI (Bubble Tea, 48 modelos, keybindings, EditArea e viewports).
+- **[[OpenCode]]**: Página central de especificações técnicas do OpenCode.
+  - [[OpenCode-Architecture]]: Arquitetura geral, topologia de 34 pacotes, runtime Effect-TS, modelo de processos (Worker RPC), ciclo de contexto (`CONTEXT.md`) e banco SQLite relacional.
 
 ### Projeto e Planejamento
 - [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.

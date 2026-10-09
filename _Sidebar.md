@@ -9,5 +9,12 @@
 
 </details>
 
+<details open>
+<summary><b>[[OpenCode]]</b></summary>
+
+* [[OpenCode-Architecture|Architecture]]
+
+</details>
+
 * **[[Board-Roadmap|Board Roadmap]]**
 * **[[Legacy]]**
