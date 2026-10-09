@@ -8,8 +8,13 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
 ---
 
 ## 2. Estrutura da Documentação
-- [[Agy-Architecture]]: Arquitetura geral e visão holística do `agy`.
-- [[Agy-Backend]]: Especificação detalhada do motor Cortex, ciclo de turnos, ferramentas e persistência.
-- [[Agy-UI]]: Dossiê técnico completo da interface TUI do `agy` (Bubble Tea, 48 modelos visuais, keybindings, EditArea, viewports, temas e modais).
+
+### Especificações de Referência
+- **[[Agy]]**: Página central de especificações técnicas do Antigravity CLI (`agy`).
+  - [[Agy-Architecture]]: Arquitetura geral, binário e protocolo `stream-json`.
+  - [[Agy-Backend]]: Especificação detalhada do motor Cortex, ciclo de turnos, ferramentas e persistência.
+  - [[Agy-UI]]: Dossiê técnico completo da interface TUI (Bubble Tea, 48 modelos visuais, keybindings, EditArea e viewports).
+
+### Projeto e Planejamento
 - [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).
