@@ -20,5 +20,5 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
   - [[OpenCode-UI]]: Dossiê técnico da interface TUI (SolidJS + OpenTUI, 28 Context Providers, viewport flexbox, extmarks no prompt, autocomplete, 33 temas, keymap e diff viewer).
 
 ### Projeto e Planejamento
-- [[Board-Roadmap]]: Visão, metas e ponto de partida do projeto Frontal.
+- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões e roadmap de implementação.
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).
