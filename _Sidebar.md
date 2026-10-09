@@ -14,6 +14,7 @@
 
 * [[OpenCode-Architecture|Architecture]]
 * [[OpenCode-Backend|Backend]]
+* [[OpenCode-UI|UI]]
 
 </details>
 
