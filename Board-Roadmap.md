@@ -149,3 +149,50 @@ O desenvolvimento do Frontal está estruturado em quatro fases incrementais, gui
 - [ ] Paleta de comandos rápida (`Ctrl+P`).
 - [ ] Visualizador de diffs integrado com navegação entre arquivos e blocos.
 - [ ] Notificações sensoriais (terminal bell e OSC 9 / OSC 777 para background tasks).
+
+---
+
+## 5. Especificações de Recursos Futuros (RFCs & Extensibilidade)
+
+### A. Roteamento de Modelos Específicos para Subagentes (Process-Level Agent Routing)
+
+#### 1. Diagnóstico e Limitação do Mecanismo Atual (`agy`)
+No Antigravity CLI original, o disparo de subagentes é bloqueado em quatro tiers abstratos:
+- O schema da ferramenta `invoke_subagent` valida estritamente o enum: `["inherit", "flash_lite", "flash", "pro"]`.
+- O binário Go rejeita explicitamente qualquer identificador livre com o erro interno:
+  `agent: model must be 'inherit', 'flash_lite', 'flash', or 'pro', got %q`.
+- Isso impede que o operador ou o agente escolham modelos específicos disponíveis no ecossistema (por exemplo, `claude-sonnet-5-5-high`, `gemini-3.8-flash-high`, ou checkpoints específicos listados por `agy models`).
+
+#### 2. Arquitetura da Solução no Frontal (Rust Harness)
+Como o Frontal é o harness orquestrador do terminal, a solução não requer modificar o código interno do `agy`, preservando total compatibilidade upstream:
+
+1. **Orquestração por Subprocessos Dedicados (`SubprocessSupervisor`)**:
+   - A CLI do `agy` suporta nativamente a flag `--model <model_id>` no boot de qualquer sessão interativa ou `stream-json`.
+   - Ao invés de delegar a execução de subagentes ao loop interno do `agy`, o Frontal intercepta requisições de subagentes (via trigger de UI, atalhos de comando ou ferramenta de orquestração do Frontal).
+   - O Frontal instancia um processo filho via `tokio::process::Command` executando `agy --input-format stream-json --output-format stream-json --model <profile.model>` com sua própria sessão isolada.
+   - Os pipes `stdin`/`stdout` do filho são roteados de forma não-bloqueante para uma aba em segundo plano ou painel de tarefas no Frontal.
+
+2. **Perfis Declarativos de Agentes (`.frontal/agents.toml`)**:
+   O Frontal permitirá configurar perfis de agentes no repositório (`./.frontal/agents.toml`) ou globalmente (`~/.frontal/agents.toml`):
+   ```toml
+   [agents.researcher]
+   model = "gemini-3.8-flash-high"
+   effort = "medium"
+   mode = "plan"
+   description = "Exploração rápida e leitura de código"
+
+   [agents.reviewer]
+   model = "claude-sonnet-5-5-high"
+   effort = "high"
+   description = "Revisão rigorosa de código e testes adversariais"
+
+   [agents.fast-linter]
+   model = "gemini-3.8-flash-low"
+   effort = "low"
+   description = "Validação pontual de lint e tipagem"
+   ```
+
+3. **Salvaguardas de Engenharia Obrigatórias**:
+   - **Controle de Concorrência (`tokio::sync::Semaphore`)**: Cada instância de subprocesso consome memória (~50–150 MB). O harness limitará execuções concorrentes a um teto seguro (ex: 2 a 4 subagentes simultâneos).
+   - **Prevenção de Processos Zumbis**: Aplicação de `PR_SET_PDEATHSIG` (Linux) e grupos de processo POSIX (`setpgid`/`killpg`) para garantir que o encerramento do Frontal finalize todos os subagentes filhos imediatamente.
+   - **Isolamento de Estado**: Cada subagente operará sob um ID de conversa dedicado para evitar conflitos de gravação concorrente no SQLite (`conversation_summaries.db`). Subagentes paralelos devem rodar em modo somente leitura (`--mode plan`), reservando modificações de arquivos para turnos serializados.
