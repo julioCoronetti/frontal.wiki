@@ -5,8 +5,8 @@ Documento de referência técnica para consumo por agentes e desenvolvedores sob
 ---
 
 ## 1. Identificação do Binário e Runtime
-- **Caminho Padrão no Ambiente:** `/home/julio_regino/.local/bin/agy` (ou acessível via `$PATH`).
-- **Formato:** Executável nativo ELF 64-bit LSB (x86-64), dinamicamente linkado, compilado em **Go** (`v1.3.1`).
+- **Caminho Padrão no Ambiente:** `/home/timexp/.local/bin/agy` (ou acessível via `$PATH`).
+- **Formato:** Executável nativo ELF 64-bit LSB (x86-64), dinamicamente linkado, compilado em **Go** (versão `1.4.7`).
 - **Namespace Interno no Go:** `google3/third_party/jetski/cli/...` (módulos centrais: `printmode`, `keybindings`, `editing`, `model`, `backend`).
 - **Framework de TUI Embutido:** Bubble Tea v2 (`charm_land/bubbletea/v/v2/tea`) utilizado exclusivamente quando iniciado em modo interativo de terminal.
 
@@ -21,11 +21,20 @@ O executável opera em três modos distintos controlados por flags de linha de c
 - **Comportamento:** Assume o terminal em modo alternado (*alternate-screen*), desenhando a interface interativa com Bubble Tea v2, com renderização própria de chat, editor multiline e pop-ups.
 
 ### B. Modo Headless Streaming (`stream-json`)
-- **Invocação Obrigatória:**
+- **Invocação:**
   ```bash
-  agy --input-format stream-json --output-format stream-json [--conversation <UUID>] [--project <ID>]
+  agy --input-format stream-json --output-format stream-json \
+    [--conversation <UUID>] \
+    [--project <ID>] \
+    [--model <MODEL>] \
+    [--effort <low|medium|high|xhigh|max>] \
+    [--mode <accept-edits|auto|plan>] \
+    [--dangerously-skip-permissions]
   ```
 - **Comportamento:** A TUI interna é totalmente desativada. O executável passa a ler comandos do `stdin` e a emitir eventos no `stdout` no formato Newline-Delimited JSON (NDJSON). O processo permanece aberto em loop aguardando turnos sequenciais.
+- **Mecânica de Hot-Respawn (Reconfiguração Dinâmica):** Como as flags de modelo (`--model`), esforço de raciocínio (`--effort`) e modo de execução (`--mode`) só podem ser definidas na inicialização da CLI e não via stream no `stdin`, qualquer alteração realizada pelo usuário durante a sessão ativa (ex.: seleção de outro modelo no menu da TUI) exige que o harness realize um *hot-respawn*:
+  1. O harness envia EOF no `stdin` do processo atual e aguarda seu encerramento gracioso via `child.wait()`.
+  2. O harness reinicia imediatamente o subprocesso `agy` mantendo o mesmo `--conversation <UUID>`, aplicando os novos parâmetros (`--model`, `--effort`, etc.). O `agy` reconecta à conversa persistida no SQLite (`conversation_summaries.db`) sem perda de histórico.
 
 ### C. Modo Print / Batch (Turno Único)
 - **Invocação:** `agy -p "<prompt>"` ou `agy --print "<prompt>"` (aceita `--output-format text|json|stream-json`).
@@ -139,6 +148,59 @@ Emitidos continuamente durante o processamento do turno:
     }
   }
   ```
+
+- **Execução de Ferramentas — Disparo (`state: ACTIVE`):**
+  Emitido no momento em que o modelo decide invocar uma ferramenta:
+  ```json
+  {
+    "event": "step_update",
+    "step_update": {
+      "conversation_id": "43781261-122a-4f9b-a4b6-a8070c820530",
+      "step_index": 2,
+      "state": "ACTIVE",
+      "step_type": "tool",
+      "tool_name": "read_file",
+      "tool_info": {
+        "name": "read_file",
+        "parameters": {
+          "EndLine": 1,
+          "Path": "/home/timexp/workspace/frontal/README.md",
+          "StartLine": 1
+        }
+      }
+    }
+  }
+  ```
+
+- **Execução de Ferramentas — Conclusão (`state: DONE`):**
+  Emitido quando a ferramenta finaliza sua execução local:
+  ```json
+  {
+    "event": "step_update",
+    "step_update": {
+      "conversation_id": "43781261-122a-4f9b-a4b6-a8070c820530",
+      "step_index": 2,
+      "state": "DONE",
+      "step_type": "tool",
+      "tool_name": "read_file",
+      "duration_seconds": 0.0359293,
+      "tool_info": {
+        "name": "read_file",
+        "parameters": {
+          "EndLine": 1,
+          "Path": "/home/timexp/workspace/frontal/README.md",
+          "StartLine": 1
+        },
+        "output": "76 lines, 6273 bytes"
+      }
+    }
+  }
+  ```
+  - `tool_name`: Identificador da ferramenta executada (ex.: `read_file`, `run_command`, `write_to_file`).
+  - `tool_info.parameters`: Objeto JSON com os argumentos tipados fornecidos pelo modelo.
+  - `tool_info.output`: String contendo o resultado da execução retornado para o modelo.
+  - `duration_seconds`: Tempo de execução da ferramenta em segundos.
+  - *Nota sobre Permissões:* O uso da flag `--dangerously-skip-permissions` no boot do `agy` garante a execução autônoma das ferramentas pelo motor sem interrupções de confirmação no terminal. Caso omitida, o motor suspende a execução aguardando aprovação explícita.
 
 #### 3. Evento `result` (Conclusão do Turno)
 Emitido como o último evento de um turno, indicando que o motor concluiu todas as rodadas e está ocioso aguardando o próximo prompt:

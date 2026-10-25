@@ -27,14 +27,14 @@ A seleção de crates foi rigorosamente avaliada para garantir velocidade de com
 | **Apresentação & TUI** | `ratatui` | `latest` (recursos base) | Motor de renderização em *immediate-mode* com double-buffering e layout determinístico via `Rect`. |
 | **Backend de Terminal** | `crossterm` | `latest` (`event-stream`) | Manipulação de modo raw, suporte a TrueColor (24-bit), Kitty Keyboard Protocol e diff de células em microssegundos. |
 | **Async Runtime & IPC** | `tokio` | `1.x` (`full`) | Runtime assíncrono para orquestração de subprocessos (`tokio::process`), canais IPC (`mpsc`, `broadcast`) e temporizadores. |
-| **Leitura de Pipes** | `tokio-util` | `0.7.x` (`codec`) | Decodificação contínua e sem buffer overflow de linhas NDJSON via `LinesCodec`. |
+| **Leitura de Pipes** | `tokio-util` | `0.7.x` (`codec`) | Decodificação contínua via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` para prevenção de alocação descontrolada e buffer overflow. |
 | **Serialização** | `serde`, `serde_json` | `1.x` (`derive`) | Deserialização tipada de payloads `stream-json` e modelagem da máquina de estados do protocolo. |
 | **Editor de Prompt** | `ropey` + Token Registry | `1.x` (custom buffer) | Buffer de texto baseado em árvore B-Tree (Rope) para edição rápida, suporte a menções atômicas (`@`, `/`) e colapso de pastes longos. |
 | **Parsing de Markdown** | `pulldown-cmark` | `0.12.x` (stream parser) | Parser de eventos CommonMark de alto desempenho para montagem modular da árvore de mensagens (`MessageBlock`). |
 | **Realce de Sintaxe** | `syntect` | `5.x` (`default-fancy`) | Destaque sintático incremental por linha (`HighlightLines`) com 150+ gramáticas embutidas sem compilação de bibliotecas C. |
 | **Persistência Local** | `rusqlite` | `0.32.x` (`bundled`) | SQLite embutido configurado em modo WAL para histórico de comandos, metadados de sessões e cache local. |
-| **Terminal Virtual (PTY)** | `portable-pty` | `0.8.x` | Criação e controle de pseudo-terminais assíncronos multiplataforma para execução de comandos interativos. |
 | **Área de Transferência** | `arboard` + OSC 52 | `3.x` | Acesso nativo ao clipboard do sistema operacional com escape sequence OSC 52 para ambientes remotos (SSH). |
+| **Terminal Virtual (PTY)** | `portable-pty` | `0.8.x` (escopo futuro) | Extensão opcional futura caso seja integrado um emulador de terminal interativo embutido (fora do MVP Fases 1–4). |
 
 ---
 
@@ -42,8 +42,8 @@ A seleção de crates foi rigorosamente avaliada para garantir velocidade de com
 
 1. **Substituição de `tui-textarea` por `ropey` + Token Registry Próprio**:
    - *Limitação do `tui-textarea`*: Baseado em `Vec<String>` simples com estilização restrita a regex. Não possui representação nativa de **tokens semânticos atômicos** (pílulas de contexto `@arquivo`, referências de linha `main.rs#10-25` ou comandos `/cmd` que devem ser navegados e deletados como um único caractere).
-   - *Limitação em Pastes Longos*: Inserções volumosas (> 5 linhas) no `tui-textarea` deslocam e deformam o layout do terminal.
-   - *Solução Adotada*: Criação de uma struct dedicada `PromptEditor` utilizando a crate `ropey` para armazenar o texto em árvore Rope, integrada a uma tabela de extmarks/spans. Permite colapso instantâneo de trechos colados (`[Pasted ~N lines]`) e deleção atômica de menções.
+   - *Limitação em Pastes Longos*: Inserções volumosas (> 5 linhas) no `tui-textarea` deslocam e deformam o layout do terminal. Manter centenas de linhas coladas diretamente no buffer enquanto são ocultadas na tela causaria divergência entre os índices de caractere/linha do Rope e a posição real do cursor.
+   - *Solução Adotada*: Criação de uma struct dedicada `PromptEditor` utilizando a crate `ropey` associada a uma tabela de extmarks. Textos colados longos (> 5 linhas) são armazenados em um `HashMap<PasteId, String>` fora do `Rope`, inserindo no buffer apenas o token atômico visual `[Pasted #id: ~N lines]`. O payload bruto é reexpandido de forma transparente apenas na montagem da mensagem JSON enviada ao `stdin` do `agy`.
 
 2. **Substituição de `ratatui-markdown` por Integração Direta com `pulldown-cmark`**:
    - *Limitação de crates prontas*: `ratatui-markdown` e similares geram uma estrutura estática `ratatui::text::Text` monolítica. Elas recalculam todo o documento a cada alteração e não suportam:
@@ -100,16 +100,20 @@ A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode
 ### B. O que Devemos Adotar do OpenCode e do Agy
 1. **Cache de Renderização em Dois Níveis (Render Memoization)**:
    - Jamais processar Markdown ou realce de sintaxe dentro do closure de desenho `terminal.draw()`.
-   - Mensagens de turnos concluídos são transformadas em `Vec<Line<'static>>` e armazenadas em cache imutável na memória.
-   - Apenas o turno ativo em streaming processa deltas incrementais. Isso garante custo de desenho O(1) e 60 FPS contínuos, independentemente do tamanho do histórico da conversa.
+   - **Nível 1 (Semântico / Imutável):** Mensagens finalizadas são convertidas em uma AST interna de blocos (`Vec<MessageBlock>`), com tokens sintáticos do `syntect` gerados uma única vez, independentemente da largura do terminal.
+   - **Nível 2 (Visual / Dependente do Viewport):** Cache visual `RenderedTurnCache { width: u16, revision: u64, visual_lines: Vec<Line<'static>> }`. As linhas são quebradas e cacheadas apenas para a largura atual `width`. O recálculo só é disparado sob evento de redimensionamento (`SIGWINCH` / `area.width != cached.width`) ou alteração de estado colapsado (quando o usuário expande/recolhe blocos de raciocínio ou ferramentas, incrementando `revision`).
+   - Apenas o turno ativo em streaming processa deltas incrementais. Isso garante custo de desenho $O(1)$ e 60 FPS contínuos, sem recálculo repetido de word-wrapping no loop de renderização.
 2. **Sticky Scroll Inteligente**:
    - O viewport permanece ancorado na última linha durante o streaming de tokens.
    - Caso o usuário utilize o mouse wheel ou teclas de navegação para subir no histórico, a ancoragem é desativada imediatamente.
    - Ao rolar de volta para o final da conversa, a ancoragem automática é restaurada.
 3. **Colapso Inteligente de Pastes Volumosos**:
-   - Inserções de texto na área de transferência com mais de 5 linhas são compactadas visualmente em uma pílula `[Pasted ~N lines]`, preservando o buffer integral em memória e evitando distorções no terminal.
+   - Inserções de texto na área de transferência com mais de 5 linhas são compactadas visualmente em uma pílula `[Pasted #id: ~N lines]`, preservando o buffer integral em memória e evitando distorções no terminal.
 4. **Blindagem e Limpeza Estrita de Subprocessos**:
-   - Configuração de `PR_SET_PDEATHSIG` (no Linux) e gerenciamento de grupos de processo (`setpgid` / `killpg`) para garantir que encerramentos inesperados ou comandos `Ctrl+C` no Frontal nunca deixem instâncias órfãs do `agy` consumindo CPU ou memória em segundo plano.
+   - Configuração de liderança de grupo (`setpgid(0, 0)` via `std::os::unix::process::CommandExt::process_group(0)`).
+   - No `pre_exec` do subprocesso `agy`, invocar `libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM)`. Para blindar contra race conditions no boot, validar imediatamente: `if libc::getppid() != parent_pid { libc::_exit(1); }`.
+   - O disparo de subprocessos deve ocorrer sempre na thread principal de orquestração do harness (nunca em worker threads efêmeras do Tokio onde `PR_SET_PDEATHSIG` ficaria vinculado a um TID descartável).
+   - Registro de hook de pânico (`std::panic::set_hook`) no Frontal que restaura o terminal (`disable_raw_mode`, `LeaveAlternateScreen`) e despacha `killpg(pgid, SIGTERM)` antes de abortar o processo mestre.
 
 ---
 
@@ -164,13 +168,17 @@ No Antigravity CLI original, o disparo de subagentes é bloqueado em quatro tier
 - Isso impede que o operador ou o agente escolham modelos específicos disponíveis no ecossistema (por exemplo, `claude-sonnet-5-5-high`, `gemini-3.8-flash-high`, ou checkpoints específicos listados por `agy models`).
 
 #### 2. Arquitetura da Solução no Frontal (Rust Harness)
-Como o Frontal é o harness orquestrador do terminal, a solução não requer modificar o código interno do `agy`, preservando total compatibilidade upstream:
+Como o binário Go do `agy` processa chamadas de ferramentas internamente e rejeita modelos fora de `["inherit", "flash_lite", "flash", "pro"]` antes que qualquer IPC atinja o harness, a interceptação transparente da tool `invoke_subagent` interna não é viável. A solução do Frontal utiliza duas vias determinísticas e desacopladas:
 
-1. **Orquestração por Subprocessos Dedicados (`SubprocessSupervisor`)**:
-   - A CLI do `agy` suporta nativamente a flag `--model <model_id>` no boot de qualquer sessão interativa ou `stream-json`.
-   - Ao invés de delegar a execução de subagentes ao loop interno do `agy`, o Frontal intercepta requisições de subagentes (via trigger de UI, atalhos de comando ou ferramenta de orquestração do Frontal).
-   - O Frontal instancia um processo filho via `tokio::process::Command` executando `agy --input-format stream-json --output-format stream-json --model <profile.model>` com sua própria sessão isolada.
-   - Os pipes `stdin`/`stdout` do filho são roteados de forma não-bloqueante para uma aba em segundo plano ou painel de tarefas no Frontal.
+1. **Despacho Direto via Interface do Frontal (UI & Prompt Triggers)**:
+   - O operador ou atalhos na TUI invocam subagentes explicitamente via menções no prompt (ex.: `@researcher <tarefa>` ou `/agent researcher <tarefa>`).
+   - O Frontal (`SubprocessSupervisor`) instancia um processo filho via `tokio::process::Command` executando `agy --input-format stream-json --output-format stream-json --model <profile.model> --mode <profile.mode> --effort <profile.effort>`.
+   - A saída NDJSON do subagente é roteada para uma aba em segundo plano ou painel de tarefas no Frontal, e seu resultado final pode ser injetado de volta no contexto do turno principal.
+
+2. **Servidor MCP Local do Frontal (`frontal_delegate`)**:
+   - O Frontal expõe um servidor MCP local leve via pipes stdio, registrado na configuração do `agy` (`agy mcp add frontal stdio ...`).
+   - Esse MCP expõe a ferramenta `delegate_agent(role: string, prompt: string)`.
+   - Quando o LLM orquestrador decide delegar trabalho, ele invoca a ferramenta MCP do Frontal (em vez do `invoke_subagent` nativo do `agy`), permitindo o roteamento dinâmico para os perfis configurados no `.frontal/agents.toml`.
 
 2. **Perfis Declarativos de Agentes (`.frontal/agents.toml`)**:
    O Frontal permitirá configurar perfis de agentes no repositório (`./.frontal/agents.toml`) ou globalmente (`~/.frontal/agents.toml`):

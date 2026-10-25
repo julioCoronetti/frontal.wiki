@@ -360,7 +360,7 @@ A engenharia reversa do backend do OpenCode fornece decisões arquiteturais madu
 | **Orquestração Assíncrona** | Effect-TS (`Effect`, `Fiber`, `Scope`) | Tokio Runtime (`tokio::task`, `tokio::select!`, `CancellationToken`) |
 | **Banco de Dados** | SQLite WAL via Drizzle ORM (CQRS-lite) | SQLite WAL via `rusqlite` com transações imediatas |
 | **Streaming e Eventos** | SSE com sequenciamento `seq` | Broadcast channels (`tokio::sync::broadcast`) e NDJSON pipes |
-| **Isolamento de Snapshots** | Shadow Git dir com Git Alternates e Plumbing | Repositório Git sombra embutido via `git2-rs` |
+| **Isolamento de Snapshots** | Shadow Git dir com Git Alternates e Plumbing | Rejeitado para o Frontal: o motor subjacente (`agy`) gerencia modificações de disco; diffs do harness são extraídos diretamente dos eventos NDJSON de ferramentas (`write_to_file`, `replace_file_content`) ou via `git status`/`git diff` sob demanda no workspace. |
 | **Bounding de Ferramentas** | Truncamento unilateral + dump em disco de 50 KB | Bounding em streaming via buffer circular + gravação tempfile |
 | **Doom Loop Protection** | Limiar de 3 chamadas idênticas consecutivas | Análise de janela deslizante no histórico recente de tool calls |
-| **Subprocessos de Terminal** | Node-PTY com buffer de 2 MB | PTY assíncrono via crate `portable-pty` |
+| **Subprocessos de Terminal** | Node-PTY com buffer de 2 MB | Pipes assíncronos (`tokio::process`) com `LinesCodec` de 16 MB (`portable-pty` reservado como extensão futura para emulador de terminal). |
