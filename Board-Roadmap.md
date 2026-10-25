@@ -249,3 +249,29 @@ Como o binário Go do `agy` processa chamadas de ferramentas internamente e reje
    - **Controle de Concorrência (`tokio::sync::Semaphore`)**: Cada instância de subprocesso consome memória (~50–150 MB). O harness limitará execuções concorrentes a um teto seguro (ex: 2 a 4 subagentes simultâneos).
    - **Prevenção de Processos Zumbis**: Aplicação de `PR_SET_PDEATHSIG` (Linux) e grupos de processo POSIX (`setpgid`/`killpg`) para garantir que o encerramento do Frontal finalize todos os subagentes filhos imediatamente.
    - **Isolamento de Estado**: Cada subagente operará sob um ID de conversa dedicado para evitar conflitos de gravação concorrente no SQLite (`conversation_summaries.db`). Subagentes paralelos devem rodar em modo somente leitura (`--mode plan`), reservando modificações de arquivos para turnos serializados.
+
+---
+
+### B. Refinamentos de UX, Renderização e Ergonomia Visual (Feedback da Fase 2)
+
+Com base nos testes visuais empíricos da Fase 2 no terminal real, os seguintes 5 pontos foram catalogados para resolução nas etapas subsequentes de interface (Fase 3 e Fase 4):
+
+#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card)
+- **Problema Observado:** Durante o intervalo entre o envio do prompt pelo operador e a chegada do primeiro token de resposta (ou durante o raciocínio interno do modelo), o feedback `"Thinking..."` / `"Streaming..."` é exibido apenas na barra inferior de status. O corpo do chat permanece estático sem retorno imediato no campo de visão natural do operador.
+- **Solução Planejada:** Introduzir um widget visual efêmero ou card inline no rodapé do fluxo de mensagens (ex.: spinner animado ou card `⟳ Processando resposta...`) enquanto o turno estiver em processamento ativo, desaparecendo suavemente no primeiro token de resposta ou no encerramento do turno.
+
+#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy`
+- **Problema Observado:** Mesmo com a flag `--effort high` e prompts solicitando raciocínio explícito, o binário nativo `agy` não emitiu deltas `thought` no evento `step_update` do protocolo NDJSON, retornando diretamente a resposta consolidada.
+- **Solução Planejada:** Auditar o comportamento do runtime do `agy` (ou de modelos específicos suportados pelo CLI) para determinar em quais condições o evento `thought` é efetivamente serializado no pipe de streaming, fornecendo fallback de card de processamento quando o motor omitir os tokens de pensamento brutos.
+
+#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais)
+- **Problema Observado:** O renderer de Markdown prefixou visualmente os cabeçalhos com marcadores `#`, `##` e `###`. Ao selecionar e copiar o texto diretamente pelo emulador de terminal, esses marcadores de marcação textual são copiados junto, degradando a experiência de extração de texto (um dos principais incômodos relatados na TUI original do `agy`).
+- **Solução Planejada:** Substituir a impressão literal de `#`, `##`, `###` por estilização puramente tipográfica (peso `BOLD`, `UNDERLINED`, cor ciano/azul e espaçamento vertical com linha em branco antes/depois do título). Dessa forma, a seleção com mouse no terminal copia apenas o texto puro do título sem resíduos de sintaxe Markdown.
+
+#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia)
+- **Problema Observado:** O fluxo de conversa é renderizado colado à base inferior da tela, de forma idêntica à TUI do `agy`. Para conversas com poucas linhas ou respostas parciais, isso posiciona o conteúdo excessivamente embaixo e distorce a seleção com o mouse do terminal ao arrastar sobre espaços vazios.
+- **Solução Planejada:** Revisar o cálculo de alinhamento vertical no viewport: quando o número total de linhas visuais for inferior à altura do viewport (`total_lines < height`), renderizar o conteúdo alinhado ao topo (`Top-Aligned`), ativando a rolagem pela base (`Bottom-Anchored Sticky Scroll`) apenas quando o conteúdo ultrapassar a área visível do terminal.
+
+#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input)
+- **Problema Observado:** A última linha da conversa encosta diretamente na linha da barra de status `FRONTAL ...` e na caixa de `Input`, sem margem ou respiro vertical, criando uma sensação visual de compressão e poluição na interface.
+- **Solução Planejada:** Ajustar o `Layout` do Ratatui para incluir uma linha em branco de respiro (padding de 1 linha) entre o fim do viewport de mensagens e a barra de status / caixa de digitação.
