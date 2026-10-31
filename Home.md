@@ -19,6 +19,9 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
   - [[OpenCode-Backend]]: Motor de turnos (`SessionPrompt.run`), streaming (`SessionProcessor`), catálogo de ferramentas, bounding de 50 KB, shadow Git snapshots, Event Sourcing e cache de prompt.
   - [[OpenCode-UI]]: Dossiê técnico da interface TUI (SolidJS + OpenTUI, 28 Context Providers, viewport flexbox, extmarks no prompt, autocomplete, 33 temas, keymap e diff viewer).
 
+### Arquitetura Oficial do Frontal
+- **[[Frontal-Architecture]]**: Dossiê técnico da implementação em Rust, topologia de módulos, cache L2 a 60 FPS, gerenciamento de abas multissessão, modais, estética OpenCode e suíte com 73 testes.
+
 ### Projeto e Planejamento
-- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões e roadmap de implementação.
+- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões e roadmap de fases (Fases 1 a 5 concluídas).
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).

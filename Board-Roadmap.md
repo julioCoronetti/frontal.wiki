@@ -123,16 +123,16 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 
 ---
 
-### Fase 1: Fundação, Protocolo e IPC Headless (MVP Engine)
-- [ ] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/timexp/workspace/frontal/AGENTS.md#L19-L21)).
-- [ ] Envelope de eventos internos multiplexado com `(SessionId, EngineEvent)` desde a fundação.
-- [ ] Deserialização `serde` tipada do protocolo `stream-json` (`init`, `step_update`, `result`, chamadas de ferramentas e telemetria de uso), com tratamento resiliente de campos desconhecidos.
-- [ ] Abstração de transporte `EngineTransport` com implementação dupla: `SubprocessEngine` (execução do binário nativo `agy`) e `FixtureReplayEngine` (reprodução determinística de fluxos `.ndjson` para testes offline).
-- [ ] Orquestração assíncrona de subprocessos via `tokio::process`, decodificação de linhas via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` e dreno contínuo do `stderr` em task dedicada.
-- [ ] Isolamento POSIX robusto: liderança de grupo (`process_group(0)`), `PR_SET_PDEATHSIG` na thread principal, validação de `getppid()` no `pre_exec` e método `EngineHandle::interrupt()` despachando `killpg(pgid, SIGINT)`.
-- [ ] Driver CLI headless (`cargo run -- --headless --prompt "..."` e `--replay-file <path>`) para verificação ponta a ponta sem TUI.
+### Fase 1: Fundação, Protocolo e IPC Headless (MVP Engine) [CONCLUÍDA]
+- [x] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/timexp/workspace/frontal/AGENTS.md#L19-L21)).
+- [x] Envelope de eventos internos multiplexado com `(SessionId, EngineEvent)` desde a fundação.
+- [x] Deserialização `serde` tipada do protocolo `stream-json` (`init`, `step_update`, `result`, chamadas de ferramentas e telemetria de uso), com tratamento resiliente de campos desconhecidos.
+- [x] Abstração de transporte `EngineTransport` com implementação dupla: `SubprocessEngine` (execução do binário nativo `agy`) e `FixtureReplayEngine` (reprodução determinística de fluxos `.ndjson` para testes offline).
+- [x] Orquestração assíncrona de subprocessos via `tokio::process`, decodificação de linhas via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` e dreno contínuo do `stderr` em task dedicada.
+- [x] Isolamento POSIX robusto: liderança de grupo (`process_group(0)`), `PR_SET_PDEATHSIG` na thread principal, validação de `getppid()` no `pre_exec` e método `EngineHandle::interrupt()` despachando `killpg(pgid, SIGINT)`.
+- [x] Driver CLI headless (`cargo run -- --headless --prompt "..."` e `--replay-file <path>`) para verificação ponta a ponta sem TUI.
 
-#### Gate de Saída — Fase 1
+#### Gate de Saída — Fase 1 [APROVADO]
 - **Contrato Tipado Completo:** 100% dos eventos reais do `agy 1.4.7` mapeados sem falhas de parse em testes unitários.
 - **Resiliência de Buffer:** Leitura de payloads NDJSON de até 16 MB sem estouro de buffer nem travamento de backpressure.
 - **Zero Processos Órfãos:** Testes comprovando que encerramento normal, erro de pipe, `SIGINT` ou `kill -9` do Frontal finalizam imediatamente todos os subprocessos filhos.
@@ -140,64 +140,75 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 
 ---
 
-### Fase 2A: Core TUI, Viewport da Conversa e Cache de 2 Níveis
-- [ ] Inicialização limpa de terminal com `crossterm` e `ratatui`: modo raw, alternate screen, TrueColor e `EnableBracketedPaste`.
-- [ ] Registro de `std::panic::set_hook` para restauração garantida do terminal (`disable_raw_mode`, `LeaveAlternateScreen`) antes de abortar.
-- [ ] Loop de eventos com renderização assíncrona desacoplada a 60 FPS debounced.
-- [ ] Viewport com histórico e máquina de estados de `Sticky Scroll` (auto-scroll na base, desancoragem imediata em rolagem manual e reancoragem ao retornar ao rodapé).
-- [ ] Cache de renderização em 2 níveis: Nível 1 (AST semântica imutável `MessageBlock`) e Nível 2 (`RenderedTurnCache` indexado por `(width, revision)`).
-- [ ] Implementação do widget provisório `MinimalInputStub` (~40 linhas) para digitação básica (`String`, `Backspace`, `Enter`) viabilizando testes de turnos na TUI antes do editor avançado.
-- [ ] Testes de layout e renderização com `ratatui::backend::TestBackend` sem necessidade de TTY interativo.
+### Fase 2A: Core TUI, Viewport da Conversa e Cache de 2 Níveis [CONCLUÍDA]
+- [x] Inicialização limpa de terminal com `crossterm` e `ratatui`: modo raw, alternate screen, TrueColor e `EnableBracketedPaste`.
+- [x] Registro de `std::panic::set_hook` para restauração garantida do terminal (`disable_raw_mode`, `LeaveAlternateScreen`) antes de abortar.
+- [x] Loop de eventos com renderização assíncrona desacoplada a 60 FPS debounced.
+- [x] Viewport com histórico e máquina de estados de `Sticky Scroll` (auto-scroll na base, desancoragem imediata em rolagem manual e reancoragem ao retornar ao rodapé).
+- [x] Cache de renderização em 2 níveis: Nível 1 (AST semântica imutável `MessageBlock`) e Nível 2 (`RenderedTurnCache` indexado por `(width, revision)`).
+- [x] Implementação do widget provisório `MinimalInputStub` (~40 linhas) para digitação básica (`String`, `Backspace`, `Enter`) viabilizando testes de turnos na TUI antes do editor avançado.
+- [x] Testes de layout e renderização com `ratatui::backend::TestBackend` sem necessidade de TTY interativo.
 
-#### Gate de Saída — Fase 2A
+#### Gate de Saída — Fase 2A [APROVADO]
 - **Invariante $O(1)$ de Renderização:** Em conversa com centenas de mensagens, os turnos consolidados registram zero recomputações de layout a cada novo token no turno ativo.
 - **Sticky Scroll Determinístico:** Testes automatizados cobrindo auto-scroll, desancoragem sob `ScrollUp` e reancoragem sob `ScrollDown`.
 - **Restauração Limpa:** Zero corrupção de terminal em caso de pânico ou cancelamento.
 
 ---
 
-### Fase 2B: Streaming de Markdown, Realce Incremental e Tool Cards
-- [ ] Pipeline incremental de Markdown sobre `pulldown-cmark`, tolerante a cercas de código e tabelas abertas durante o streaming.
-- [ ] Realce sintático incremental com `syntect` preservando checkpoints `(ParseState, HighlightState)` por linha concluída.
-- [ ] Cards visuais dedicados para execução de ferramentas (`running`, `completed`, `error`) com exibição de parâmetros e saídas.
-- [ ] Blocos colapsáveis de raciocínio interno (*thought blocks*) com toggle via teclado/mouse invalidando apenas o Nível 2 de cache daquela mensagem.
+### Fase 2B: Streaming de Markdown, Realce Incremental e Tool Cards [CONCLUÍDA]
+- [x] Pipeline incremental de Markdown sobre `pulldown-cmark`, tolerante a cercas de código e tabelas abertas durante o streaming.
+- [x] Realce sintático incremental com `syntect` preservando checkpoints `(ParseState, HighlightState)` por linha concluída.
+- [x] Cards visuais dedicados para execução de ferramentas (`running`, `completed`, `error`) com exibição de parâmetros e saídas.
+- [x] Blocos colapsáveis de raciocínio interno (*thought blocks*) com toggle via teclado/mouse invalidando apenas o Nível 2 de cache daquela mensagem.
 
-#### Gate de Saída — Fase 2B
+#### Gate de Saída — Fase 2B [APROVADO]
 - **Estabilidade em Streaming:** Fuzzing com injeção caractere por caractere de Markdown e código complexo com zero *panics*.
 - **Orçamento de Frame:** Renderização a 60 FPS estáveis mesmo durante streaming contínuo de código com mais de 300 linhas.
 - **Cards Operacionais:** Exibição correta dos estados de início e conclusão de ferramentas capturados do protocolo real.
 
 ---
 
-### Fase 3: Editor de Prompt com Tokens Semânticos, Autocomplete e Persistência
-- [ ] Buffer de edição multilinha sobre árvore Rope (`ropey`).
-- [ ] Primitiva base de camada flutuante / popover overlay com captura prioritária de teclas (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reutilizável na Fase 4.
-- [ ] Tabela de extmarks para menções semânticas atômicas (`@file`, `/cmd`) com deleção e navegação atômica.
-- [ ] Busca assíncrona de arquivos para `@` executada em background sem bloquear o loop de renderização da TUI.
-- [ ] Interceptação de pastes volumosos (> 5 linhas): payload armazenado em `HashMap<PasteId, String>` fora do `Rope`, mantendo no buffer apenas o token `[Pasted #id: ~N lines]`.
-- [ ] Histórico de entradas navegável e persistência local via `rusqlite` (modo WAL), com schema já estruturado para metadados de sessões.
-- [ ] Suporte a clipboard com `arboard` e escape sequence OSC 52 para terminais remotos.
+### Fase 3: Editor de Prompt com Tokens Semânticos, Autocomplete e Persistência [CONCLUÍDA]
+- [x] Buffer de edição multilinha sobre árvore Rope (`ropey`).
+- [x] Primitiva base de camada flutuante / popover overlay com captura prioritária de teclas (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reutilizável na Fase 4.
+- [x] Tabela de extmarks para menções semânticas atômicas (`@file`, `/cmd`) com deleção e navegação atômica.
+- [x] Busca assíncrona de arquivos para `@` executada em background sem bloquear o loop de renderização da TUI.
+- [x] Interceptação de pastes volumosos (> 5 linhas): payload armazenado em `HashMap<PasteId, String>` fora do `Rope`, mantendo no buffer apenas o token `[Pasted #id: ~N lines]`.
+- [x] Histórico de entradas navegável e persistência local via `rusqlite` (modo WAL), com schema já estruturado para metadados de sessões.
+- [x] Suporte a clipboard com `arboard` e escape sequence OSC 52 para terminais remotos.
 
-#### Gate de Saída — Fase 3
+#### Gate de Saída — Fase 3 [APROVADO]
 - **Integridade de Tokens e Cursor:** Deleção de tokens atômicos e expansão transparente de pastes longos no payload JSON sem divergência de cursor.
 - **Zero Bloqueio no Autocomplete:** Digitação fluida mesmo em workspaces com mais de 10.000 arquivos.
 - **Persistência Concorrente Segura:** Gravação e leitura de histórico no SQLite WAL sem contenção na thread principal do Tokio.
 
 ---
 
-### Fase 4: Abas Multissessão, Diálogos Modais e Ergonomia Avançada
-- [ ] Gerenciamento de abas multissessão (`Alt+1` a `Alt+9`) sobre o `SessionManager` criado na Fase 1.
-- [ ] Isolamento de abas em segundo plano: sessões inativas acumulam AST sem processar layout visual (Nível 2).
-- [ ] Pilha de diálogos modais flutuantes sobre a primitiva de overlay com backdrop translúcido e foco exclusivo.
-- [ ] Modal de alternância de modelos e parâmetros via **hot-respawn** (`--conversation <UUID>`).
-- [ ] Paleta de comandos rápida (`Ctrl+P`).
-- [ ] Visualizador de diffs integrado baseado nos deltas de ferramentas e inspeção sob demanda.
-- [ ] Notificações sensoriais (terminal bell e OSC 9 / OSC 777).
+### Fase 4: Abas Multissessão, Diálogos Modais e Ergonomia Avançada [CONCLUÍDA]
+- [x] Gerenciamento de abas multissessão (`Alt+1` a `Alt+9`) sobre o `SessionManager` criado na Fase 1.
+- [x] Isolamento de abas em segundo plano: sessões inativas acumulam AST sem processar layout visual (Nível 2).
+- [x] Pilha de diálogos modais flutuantes sobre a primitiva de overlay com backdrop translúcido e foco exclusivo.
+- [x] Modal de alternância de modelos e parâmetros via **hot-respawn** (`--conversation <UUID>`).
+- [x] Paleta de comandos rápida (`Ctrl+P`).
+- [x] Visualizador de diffs integrado baseado nos deltas de ferramentas e inspeção sob demanda.
+- [x] Notificações sensoriais (terminal bell e OSC 9 / OSC 777).
 
-#### Gate de Saída — Fase 4
+#### Gate de Saída — Fase 4 [APROVADO]
 - **Multissessão Isolada:** 3 sessões simultâneas em streaming sem vazamento de estado visual nem degradação de FPS.
 - **Precedência Modal Estrita:** Modais consom 100% dos eventos de teclado sem vazamento para o editor ou viewport.
 - **Qualidade Rigorosa:** `cargo check`, `cargo clippy -- -D warnings`, `cargo fmt --check` e `cargo test` 100% verdes, sem comentários no código.
+
+---
+
+### Fase 5 / Polish: Estética Simétrica OpenCode, Modal /model Desacoplado e Fidelidade de Clipboard [CONCLUÍDA]
+- [x] **Faixa Colorida Contínua de Usuário:** Bloco de prompt do operador renderizado com preenchimento 100% em largura (`BG_USER_CONTAINER`), destacando a intervenção do usuário do fluxo do modelo.
+- [x] **Simetria Vertical e Indentação:** Indentação uniforme de 3 colunas para blocos de assistente, raciocínio (`thought`), ferramentas e erros, alinhando visualmente a coluna de texto com a margem `" ┃ "` do usuário.
+- [x] **Sumário Discreto de Turno:** Telemetria inline minimalista no rodapé de cada turno finalizado (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada pelo contrato `TurnMeta`.
+- [x] **Modal `/model` em 2 Páginas:** Página 1 com busca rápida e confirmação direta em 1 toque (`Enter`), sem barra de esforço sobrecarregando o topo. Inferência automática de esforço para modelos com sufixo (`-low`, `-medium`, `-high`, `-xhigh`, `-max`). Página 2 dedicada à escolha explícita de reasoning effort via `Tab`.
+- [x] **Rodapé Bipartido Limpo:** Diretório de trabalho atual (`cwd_display`) à esquerda e atalhos prioritários (`Ctrl+P: Palette · Ctrl+C: Interrupt`) à direita, eliminando identificadores hash e atalhos redundantes.
+- [x] **Fidelidade de Extração para o Clipboard:** Remoção precisa e ordenada de prefixos visuais (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`), garantindo cópia íntegra de texto sem resíduos de caracteres de desenho nem corte de letras.
+- [x] **Suíte de Testes Automatizada Dedicada:** `tests/ui_polish_gate.rs` validando simetria de layout, fidelidade de clipboard, latência < 2ms por frame em 60 FPS com 500 blocos e imunidade a redimensionamentos adversários até 1x1.
 
 ---
 

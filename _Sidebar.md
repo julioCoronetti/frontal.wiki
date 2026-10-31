@@ -18,5 +18,6 @@
 
 </details>
 
+* **[[Frontal-Architecture|Frontal Architecture]]**
 * **[[Board-Roadmap|Board Roadmap]]**
 * **[[Legacy]]**
