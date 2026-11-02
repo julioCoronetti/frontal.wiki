@@ -102,10 +102,10 @@ A suíte de testes automatizada do Frontal (versão `0.5.0`) é compilada em bin
 | Domínio de Teste | Quantidade | Escopo de Validação |
 | :--- | :--- | :--- |
 | `tests/domains/protocol_and_cli.rs` | 13 testes | Protocolo `stream-json`, NDJSON, buffer 16MB, flags CLI e `--version` / `-V`. |
-| `tests/domains/engine_and_session.rs` | 9 testes | Subprocesso `agy`, isolamento POSIX `setpgid`/`killpg`, replay e multiplexação MPSC. |
+| `tests/domains/engine_and_session.rs` | 10 testes | Subprocesso `agy`, isolamento POSIX `setpgid`/`killpg`, replay e multiplexação MPSC. |
 | `tests/domains/cache_and_markdown.rs` | 16 testes | RenderCache L1/L2 $O(1)$, streaming Markdown, realce `syntect` e cards de ferramentas. |
-| `tests/domains/viewport_and_clipboard.rs` | 8 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
-| `tests/domains/editor_and_history.rs` | 8 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
+| `tests/domains/viewport_and_clipboard.rs` | 15 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
+| `tests/domains/editor_and_history.rs` | 16 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 23 testes | Ciclo de abas, streaming em segundo plano, modais, diff viewer e dimming backdrop. |
-| `tests/domains/tui_integration/` | 10 testes | Layout OpenCode, spinner, atalhos contextuais, paste multiline e dimensões adversariais. |
+| `tests/domains/tui_integration/` | 11 testes | Layout OpenCode, spinner, atalhos contextuais, paste multiline e dimensões adversariais. |
 | **Total** | **104 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
