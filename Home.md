@@ -20,7 +20,7 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
   - [[OpenCode-UI]]: Dossiê técnico da interface TUI (SolidJS + OpenTUI, 28 Context Providers, viewport flexbox, extmarks no prompt, autocomplete, 33 temas, keymap e diff viewer).
 
 ### Arquitetura Oficial do Frontal
-- **[[Frontal-Architecture]]**: Dossiê técnico da implementação em Rust, topologia de módulos, cache L2 a 60 FPS, gerenciamento de abas multissessão, modais, estética OpenCode e suíte com 73 testes.
+- **[[Frontal-Architecture]]**: Dossiê técnico da implementação em Rust (v0.5.0), topologia de módulos, cache L2 a 60 FPS, gerenciamento de abas multissessão, modais, estética OpenCode e suíte unificada com 104 testes em 7 domínios.
 
 ### Projeto e Planejamento
 - [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões e roadmap de fases (Fases 1 a 5 concluídas).
