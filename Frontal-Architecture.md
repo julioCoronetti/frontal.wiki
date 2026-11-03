@@ -88,16 +88,18 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 
 ---
 
-## 3. Matriz de Cores e Estilo Visual
+## 3. Matriz de Cores e Estilo Visual (Atlas Crimson)
 
 | Elemento Visual | Constante | Cor / Valor Hex | Papel na Interface |
 | :--- | :--- | :--- | :--- |
-| Container do Usuário | `BG_USER_CONTAINER` | `Rgb(30, 33, 39)` | Faixa contínua de largura total para mensagens do operador. |
-| Acento Primário | `ACCENT_PRIMARY` | `Rgb(100, 180, 255)` | Borda lateral do prompt, foco de seleção e destaques. |
-| Bordas Sutis | `BORDER_SUBTLE` | `Rgb(60, 68, 78)` | Caixas de modais, inputs e separadores sem contraste agressivo. |
-| Texto Principal | `TEXT_PRIMARY` | `Rgb(220, 225, 235)` | Mensagens e títulos de alta legibilidade. |
-| Texto Silenciado | `TEXT_MUTED` | `Rgb(120, 130, 145)` | Metadados, atalhos, pensamentos colapsados e timestamps. |
-| Marcador de Aba Ativa | `TAB_ACTIVE_DOT` | `Rgb(130, 210, 150)` | Indicador circular verde minimalista (`●`). |
+| Container do Usuário | `BG_USER_CONTAINER` | `Rgb(24, 15, 28)` (`#180F1C`) | Fundo obsidiana com matiz bordô para container de prompt do operador. |
+| Acento Primário | `ACCENT_PRIMARY` | `Rgb(177, 12, 41)` (`#B10C29`) | Vermelho carmesim para logotipo `frontal`, bordas ativas e seleção principal. |
+| Acento Highlight | `ACCENT_HIGHLIGHT` | `Rgb(255, 59, 80)` (`#FF3B50`) | Vermelho sangue elétrico para spinner de streaming ativo e cursores. |
+| Acento Rubi | `ACCENT_RUBY` | `Rgb(134, 16, 44)` (`#86102C`) | Rubi médio para badges de ambiente, pílulas e seleções de diálogo. |
+| Bordas Sutis | `BORDER_SUBTLE` | `Rgb(96, 18, 40)` (`#601228`) | Caixas de modais, inputs e divisórias em vinho profundo. |
+| Texto Principal | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | Mensagens e títulos de alta legibilidade. |
+| Texto Silenciado | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadados, atalhos, pensamentos colapsados e timestamps. |
+| Marcador de Aba Ativa | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Indicador circular carmesim sincronizado com `ACCENT_PRIMARY` (`●`). |
 
 ---
 
