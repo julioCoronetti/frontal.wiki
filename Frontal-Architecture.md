@@ -81,7 +81,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Extração Fiel para Clipboard:** Normalização e remoção de prefixos decorativos (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`) calculando offsets visuais para que seleções com mouse no terminal copiem texto puro sem resíduos de bordas ou espaços laterais.
 
 ### 2.7 Welcome State, Context Sidebar e Pop-up em 2 Colunas (`ui/app/render.rs` & `ui/autocomplete.rs`)
-- **Welcome State Centralizado:** Exibição de cabeçalho Frontal e atalhos rápidos (`/help`, `/model`, `/diff`, `/palette`) antes do primeiro envio, transitando fluidamente para a conversa.
+- **Welcome State Centralizado:** Exibição de cabeçalho Frontal e atalhos rápidos (`/help`, `/model`, `/diff`, `Ctrl+P`) antes do primeiro envio, transitando fluidamente para a conversa.
 - **Context Sidebar Responsiva:** Layout dinâmico de duas colunas ativado em terminais largos ($\ge 100$ colunas), exibindo identificador de sessão ativa, contagem de tokens, barra de consumo percentual da janela de contexto e path do workspace.
 - **Indicador Flutuante de Rolagem:** Botão efêmero `" ▼ Scroll to bottom "` renderizado com camada de limpeza sobre o chat sob desancoragem manual do viewport.
 - **Popover de Autocompletação em 2 Colunas:** Menu flutuante em duas colunas alinhadas (comando + descrição funcional) e janela deslizante de rolagem para listas longas (`> 8` itens).
