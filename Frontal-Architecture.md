@@ -54,8 +54,8 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Nível 2 (Visual / Dependente do Viewport):** Cache `CachedBlockLines` indexado por `(width, revision)`. Durante a renderização, a complexidade é $O(1)$, recalculando quebras de linha apenas sob redimensionamento ou toggle de colapso.
 - **Sticky Scroll Inteligente (`ui/viewport.rs`):** Viewport ancorado automaticamente na base durante o streaming contínuo de tokens, com desancoragem sob scroll manual do operador e reancoragem ao retornar ao final.
 
-### 2.3 Editor de Prompt e Extmarks (`ui/editor.rs` & `ui/input_stub.rs`)
-- **Buffer Baseado em Rope (`ropey`):** Edição rápida sem travamentos em documentos grandes.
+### 2.3 Editor de Prompt e Extmarks (`ui/editor/`)
+- **Buffer Baseado em Rope (`ropey`):** Edição rápida sem travamentos em documentos grandes e complexidade $O(1)$ sem alocações desnecessárias.
 - **Tokens Semânticos Atômicos:** Pílulas de menção `@arquivo` e `/comando` navegadas e deletadas atomicamente sem descompasso de cursor.
 - **Pílulas de Pastes Longos:** Colagens com mais de 5 linhas são substituídas na interface visual por `[Pasted #id: ~N lines]` mantendo o conteúdo integral fora do buffer visual, reexpandido apenas no envio JSON para o motor.
 - **Persistência Concorrente (`ui/history.rs`):** SQLite embutido em modo WAL com flush determinístico para histórico de comandos.
@@ -97,7 +97,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 
 ## 4. Cobertura de Testes e Gates de Qualidade
 
-A suíte de testes automatizada do Frontal (versão `0.5.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 7 domínios herméticos com 104 testes aprovados:
+A suíte de testes automatizada do Frontal (versão `0.5.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 7 domínios herméticos com 108 testes aprovados:
 
 | Domínio de Teste | Quantidade | Escopo de Validação |
 | :--- | :--- | :--- |
@@ -107,5 +107,5 @@ A suíte de testes automatizada do Frontal (versão `0.5.0`) é compilada em bin
 | `tests/domains/viewport_and_clipboard.rs` | 15 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
 | `tests/domains/editor_and_history.rs` | 16 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 23 testes | Ciclo de abas, streaming em segundo plano, modais, diff viewer e dimming backdrop. |
-| `tests/domains/tui_integration/` | 11 testes | Layout OpenCode, spinner, atalhos contextuais, paste multiline e dimensões adversariais. |
-| **Total** | **104 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
+| `tests/domains/tui_integration/` | 15 testes | Layout OpenCode, welcome state, context sidebar, popover 2 colunas e dimensões adversariais. |
+| **Total** | **108 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
