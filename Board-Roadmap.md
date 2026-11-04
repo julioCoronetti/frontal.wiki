@@ -124,7 +124,7 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 ---
 
 ### Fase 1: Fundação, Protocolo e IPC Headless (MVP Engine) [CONCLUÍDA]
-- [x] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/timexp/workspace/frontal/AGENTS.md#L19-L21)).
+- [x] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/julio_regino/workspace/Github/frontal/AGENTS.md)).
 - [x] Envelope de eventos internos multiplexado com `(SessionId, EngineEvent)` desde a fundação.
 - [x] Deserialização `serde` tipada do protocolo `stream-json` (`init`, `step_update`, `result`, chamadas de ferramentas e telemetria de uso), com tratamento resiliente de campos desconhecidos.
 - [x] Abstração de transporte `EngineTransport` com implementação dupla: `SubprocessEngine` (execução do binário nativo `agy`) e `FixtureReplayEngine` (reprodução determinística de fluxos `.ndjson` para testes offline).
@@ -201,14 +201,19 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 
 ---
 
-### Fase 5 / Polish: Estética Simétrica OpenCode, Modal /model Desacoplado e Fidelidade de Clipboard [CONCLUÍDA]
+### Fase 5: Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode [EM PROGRESSO — v0.7.0]
 - [x] **Faixa Colorida Contínua de Usuário:** Bloco de prompt do operador renderizado com preenchimento 100% em largura (`BG_USER_CONTAINER`), destacando a intervenção do usuário do fluxo do modelo.
 - [x] **Simetria Vertical e Indentação:** Indentação uniforme de 3 colunas para blocos de assistente, raciocínio (`thought`), ferramentas e erros, alinhando visualmente a coluna de texto com a margem `" ┃ "` do usuário.
 - [x] **Sumário Discreto de Turno:** Telemetria inline minimalista no rodapé de cada turno finalizado (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada pelo contrato `TurnMeta`.
-- [x] **Modal `/model` em 2 Páginas:** Página 1 com busca rápida e confirmação direta em 1 toque (`Enter`), sem barra de esforço sobrecarregando o topo. Inferência automática de esforço para modelos com sufixo (`-low`, `-medium`, `-high`, `-xhigh`, `-max`). Página 2 dedicada à escolha explícita de reasoning effort via `Tab`.
-- [x] **Rodapé Bipartido Limpo:** Diretório de trabalho atual (`cwd_display`) à esquerda e atalhos prioritários (`Ctrl+P: Palette · Ctrl+C: Interrupt`) à direita, eliminando identificadores hash e atalhos redundantes.
+- [x] **Modal `/model` em Tela Única com Slider:** Busca em tempo real com normalização automática de catálogo (`normalize_catalog`) e *slider* horizontal de reasoning effort (`◀ ●──◎──● ▶`) controlado via `Left`/`Right`/`Tab`/`BackTab`.
+- [x] **Rodapé Bipartido Limpo:** Diretório de trabalho atual (`cwd_display`) à esquerda e atalho prioritário (`Ctrl+P: Palette`) à direita, eliminando identificadores hash e atalhos redundantes.
 - [x] **Fidelidade de Extração para o Clipboard:** Remoção precisa e ordenada de prefixos visuais (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`), garantindo cópia íntegra de texto sem resíduos de caracteres de desenho nem corte de letras.
-- [x] **Suíte de Testes Automatizada Dedicada:** `tests/ui_polish_gate.rs` validando simetria de layout, fidelidade de clipboard, latência < 2ms por frame em 60 FPS com 500 blocos e imunidade a redimensionamentos adversários até 1x1.
+- [x] **Tema Visual Atlas Crimson:** Paleta obsidiana com acentos carmesim e rubi profundo, incluindo *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
+- [x] **Welcome State Centralizado & Context Sidebar:** Painel de boas-vindas com transição limpa para chat e barra lateral responsiva exibindo métricas de sessão, janela de contexto e tokens.
+- [x] **Popover de Autocompletação em 2 Colunas:** Menu flutuante alinhado com janela deslizante de 8 itens para comandos locais e arquivos.
+- [x] **Componente Genérico `DialogSelect<T>` (Card #19):** Diálogo unificado de seleção com busca multitermo, categorias e navegação ergonômica para `/diff`, `/respawn` e `Ctrl+P`.
+- [x] **Atalhos Readline & Edição Confortável:** Erradicação do `MinimalInputStub`, edição nativa $O(1)$ sobre `ropey` com extmarks atômicos, undo agrupado (`Ctrl+Z`) e navegação estilo Readline (`Ctrl+A`, `Ctrl+U`).
+- [x] **Suíte Unificada de Testes:** 119 testes automatizados em 8 domínios herméticos em `tests/suite.rs` cobrindo layout, fidelidade de clipboard, latência < 2ms em 60 FPS e imunidade a redimensionamento.
 
 ---
 
@@ -267,22 +272,22 @@ Como o binário Go do `agy` processa chamadas de ferramentas internamente e reje
 
 Com base nos testes visuais empíricos da Fase 2 no terminal real, os seguintes 5 pontos foram catalogados para resolução nas etapas subsequentes de interface (Fase 3 e Fase 4):
 
-#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card)
-- **Problema Observado:** Durante o intervalo entre o envio do prompt pelo operador e a chegada do primeiro token de resposta (ou durante o raciocínio interno do modelo), o feedback `"Thinking..."` / `"Streaming..."` é exibido apenas na barra inferior de status. O corpo do chat permanece estático sem retorno imediato no campo de visão natural do operador.
-- **Solução Planejada:** Introduzir um widget visual efêmero ou card inline no rodapé do fluxo de mensagens (ex.: spinner animado ou card `⟳ Processando resposta...`) enquanto o turno estiver em processamento ativo, desaparecendo suavemente no primeiro token de resposta ou no encerramento do turno.
+#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card) [IMPLEMENTADO NA FASE 5]
+- **Problema Observado:** Durante o intervalo entre o envio do prompt pelo operador e a chegada do primeiro token de resposta (ou durante o raciocínio interno do modelo), o feedback `"Thinking..."` / `"Streaming..."` era exibido apenas na barra inferior de status. O corpo do chat permanecia estático sem retorno imediato no campo de visão natural do operador.
+- **Solução Implementada:** Spinner animado inline (`ACCENT_HIGHLIGHT`) e indicador de turno ativo no rodapé do fluxo de mensagens integrado ao `App::render`.
 
-#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy`
-- **Problema Observado:** Mesmo com a flag `--effort high` e prompts solicitando raciocínio explícito, o binário nativo `agy` não emitiu deltas `thought` no evento `step_update` do protocolo NDJSON, retornando diretamente a resposta consolidada.
-- **Solução Planejada:** Auditar o comportamento do runtime do `agy` (ou de modelos específicos suportados pelo CLI) para determinar em quais condições o evento `thought` é efetivamente serializado no pipe de streaming, fornecendo fallback de card de processamento quando o motor omitir os tokens de pensamento brutos.
+#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy` [CONCLUÍDO COM FALLBACK]
+- **Problema Observado:** Mesmo com a flag `--effort high` e prompts solicitando raciocínio explícito, o binário nativo `agy` pode omitir deltas `thought` no evento `step_update` do protocolo NDJSON.
+- **Solução Implementada:** Parser e RenderCache suportam nativamente blocos colapsáveis de raciocínio, mantendo fallback de exibição graciosa quando o motor emite diretamente a resposta consolidada.
 
-#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais)
-- **Problema Observado:** O renderer de Markdown prefixou visualmente os cabeçalhos com marcadores `#`, `##` e `###`. Ao selecionar e copiar o texto diretamente pelo emulador de terminal, esses marcadores de marcação textual são copiados junto, degradando a experiência de extração de texto (um dos principais incômodos relatados na TUI original do `agy`).
-- **Solução Planejada:** Substituir a impressão literal de `#`, `##`, `###` por estilização puramente tipográfica (peso `BOLD`, `UNDERLINED`, cor ciano/azul e espaçamento vertical com linha em branco antes/depois do título). Dessa forma, a seleção com mouse no terminal copia apenas o texto puro do título sem resíduos de sintaxe Markdown.
+#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais) [IMPLEMENTADO NA FASE 5]
+- **Problema Observado:** O renderer de Markdown prefixava visualmente os cabeçalhos com marcadores `#`, `##` e `###`. Ao selecionar e copiar o texto diretamente pelo emulador de terminal, esses marcadores eram copiados junto.
+- **Solução Implementada:** Cabeçalhos estilizam visualmente com peso tipográfico e cores (`BOLD`, cor de acento) e padding vertical, eliminando `#` literais da árvore de renderização.
 
-#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia)
-- **Problema Observado:** O fluxo de conversa é renderizado colado à base inferior da tela, de forma idêntica à TUI do `agy`. Para conversas com poucas linhas ou respostas parciais, isso posiciona o conteúdo excessivamente embaixo e distorce a seleção com o mouse do terminal ao arrastar sobre espaços vazios.
-- **Solução Planejada:** Revisar o cálculo de alinhamento vertical no viewport: quando o número total de linhas visuais for inferior à altura do viewport (`total_lines < height`), renderizar o conteúdo alinhado ao topo (`Top-Aligned`), ativando a rolagem pela base (`Bottom-Anchored Sticky Scroll`) apenas quando o conteúdo ultrapassar a área visível do terminal.
+#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia) [IMPLEMENTADO NA FASE 2/5]
+- **Problema Observado:** O fluxo de conversa colava à base inferior da tela mesmo para respostas de poucas linhas, distorcendo seleção e rolagem.
+- **Solução Implementada:** Alinhamento adaptativo no viewport: `Top-Aligned` quando o volume de linhas for menor que a altura visível, ativando sticky scroll ancorado na base apenas quando o conteúdo exceder a tela.
 
-#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input)
-- **Problema Observado:** A última linha da conversa encosta diretamente na linha da barra de status `FRONTAL ...` e na caixa de `Input`, sem margem ou respiro vertical, criando uma sensação visual de compressão e poluição na interface.
-- **Solução Planejada:** Ajustar o `Layout` do Ratatui para incluir uma linha em branco de respiro (padding de 1 linha) entre o fim do viewport de mensagens e a barra de status / caixa de digitação.
+#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input) [IMPLEMENTADO NA FASE 5]
+- **Problema Observado:** A última linha da conversa encostava diretamente na barra de status e caixa de digitação, sem respiro visual.
+- **Solução Implementada:** Margens verticais e layout bipartido no Ratatui com respiro e layout ergonômico OpenCode.

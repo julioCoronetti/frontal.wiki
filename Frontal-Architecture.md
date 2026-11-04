@@ -49,8 +49,8 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
   - Gancho de pânico global (`std::panic::set_hook`) para restauração de terminal e encerramento em cascata de filhos.
 - **Implementações Duplas:** `SubprocessEngine` (execução real do binário nativo) e `FixtureReplayEngine` (reprodução determinística de fluxos gravados para suíte de testes).
 
-### 2.2 Cache de Renderização em 2 Níveis (`ui/cache.rs`)
-- **Nível 1 (Semântico / Imutável):** Mensagens finalizadas geram nós `MessageBlock` (User, Assistant, Thought, Tool, Error) com sintaxe destacada incrementalmente via `syntect` e checkpoints salvos por linha.
+### 2.2 Cache de Renderização em 2 Níveis e Markdown (`ui/cache/` & `ui/markdown/`)
+- **Nível 1 (Semântico / Imutável):** Mensagens finalizadas geram nós `MessageBlock` (User, Assistant, Thought, Tool, Error) com parsing incremental `pulldown-cmark` (`ui/markdown/`) e sintaxe destacada incrementalmente via `syntect` com checkpoints salvos por linha.
 - **Nível 2 (Visual / Dependente do Viewport):** Cache `CachedBlockLines` indexado por `(width, revision)`. Durante a renderização, a complexidade é $O(1)$, recalculando quebras de linha apenas sob redimensionamento ou toggle de colapso.
 - **Sticky Scroll Inteligente (`ui/viewport.rs`):** Viewport ancorado automaticamente na base durante o streaming contínuo de tokens, com desancoragem sob scroll manual do operador e reancoragem ao retornar ao final.
 
@@ -60,21 +60,21 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Pílulas de Pastes Longos:** Colagens com mais de 5 linhas são substituídas na interface visual por `[Pasted #id: ~N lines]` mantendo o conteúdo integral fora do buffer visual, reexpandido apenas no envio JSON para o motor.
 - **Persistência Concorrente (`ui/history.rs`):** SQLite embutido em modo WAL com flush determinístico para histórico de comandos.
 
-### 2.4 Multissessão e Abas (`ui/tab.rs` & `ui/app.rs`)
+### 2.4 Multissessão e Abas (`ui/tab.rs` & `ui/app/`)
 - **Navegação Rápida:** Troca direta entre abas ativas via `Alt + 1` até `Alt + 9`.
 - **Ciclo de Vida:** Criação de novas sessões com `Ctrl + T` e encerramento com `Ctrl + W`.
 - **Isolamento de Segundo Plano:** Abas em background acumulam deltas e eventos sem processar layout visual de Nível 2, preservando o orçamento de 60 FPS do terminal. Notificações sensoriais (OSC 9 / OSC 777 / Bell) disparam sob conclusão de turnos em background.
 
-### 2.5 Diálogos Modais (`ui/modal.rs` & `ui/diff.rs`)
+### 2.5 Diálogos Modais (`ui/modal/` & `ui/diff.rs`)
 - **Pilha de Modais (`ModalStack`):** Captura prioritária e exclusiva de teclas com foco protegido.
-- **Seletor de Modelos e Esforço (`ModelEffortModal`):**
-  - *Página 1 (SelectModel):* Busca em tempo real de modelos com confirmação direta em 1 toque (`Enter`) e inferência automática de nível de esforço para IDs com sufixo (`-low`, `-medium`, `-high`, etc.).
-  - *Página 2 (SelectEffort):* Painel dedicado ativado via `Tab` para escolha de nível de raciocínio (`low`, `medium`, `high`, `xhigh`, `max`), com retorno limpo via `Esc`/`Backspace`.
-- **Command Palette (`Ctrl + P`):** Acesso instantâneo a todas as rotinas e ações do harness.
+- **Backdrop Dimming Overlay:** Escurecimento visual automático da tela de fundo (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`) com foco e atenção direcionados ao diálogo ativo.
+- **Componente Genérico `DialogSelect<T>` (`ui/modal/select.rs`):** Componente unificado para diálogos de seleção (Card #19), com busca multitermo (título, categoria, descrição, atalho, badge), agrupamento visual por categoria, scroll offset persistente e navegação ergonômica completa (`Up`/`Down`, `Ctrl+N`/`Ctrl+P`, `Ctrl+J`/`Ctrl+K`, `PageUp`/`PageDown`, `Home`/`End`).
+- **Seletor de Modelos e Esforço (`ModelEffortModal`):** Interface em tela única com busca incremental em tempo real, normalização automática de catálogo (`normalize_catalog`) desacoplando sufixos de esforço e *slider* horizontal de reasoning (`◀ ●──◎──● ▶`) controlado por `Left`/`Right`/`Tab`/`BackTab`.
+- **Command Palette (`Ctrl + P`):** Acesso instantâneo a todas as rotinas e ações do harness implementado sobre `DialogSelect`.
 - **Diff Viewer Integrado:** Visualização e navegação de diffs de código com realce de sintaxe de adições e remoções.
 - **Hot-Respawn Modal:** Alternância rápida de modelos e parâmetros preservando o UUID da conversa (`--conversation`).
 
-### 2.6 Estética Simétrica OpenCode & Integridade de Clipboard (`ui/theme.rs` & `ui/cache.rs`)
+### 2.6 Estética Simétrica OpenCode & Integridade de Clipboard (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
 - **Faixa de Usuário 100% Contínua:** Bloco de prompt do operador destacado com fundo preenchido de ponta a ponta (`BG_USER_CONTAINER`).
 - **Simetria Vertical de 3 Colunas:** Alinhamento perfeito entre o texto do operador (prefixado por `" ┃ "`) e os blocos de resposta do assistente, pensamentos e ferramentas (indentados com 3 espaços `"   "`).
 - **Sumário Discreto de Turno:** Linha compacta de telemetria (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada dinamicamente via `TurnMeta`.
@@ -100,16 +100,18 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 | Texto Principal | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | Mensagens e títulos de alta legibilidade. |
 | Texto Silenciado | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadados, atalhos, pensamentos colapsados e timestamps. |
 | Marcador de Aba Ativa | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Indicador circular carmesim sincronizado com `ACCENT_PRIMARY` (`●`). |
+| Backdrop Dimming Fundo | `BACKDROP_BG` | `Color::Black` | Fundo preto sólido para escurecimento de modais. |
+| Backdrop Dimming Texto | `BACKDROP_FG` | `Color::DarkGray` | Atenuação do texto sob modais ativos. |
 
 ---
 
 ## 4. Cobertura de Testes e Gates de Qualidade
 
-A suíte de testes automatizada do Frontal (versão `0.7.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 118 testes aprovados:
+A suíte de testes automatizada do Frontal (versão `0.7.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 119 testes aprovados:
 
 | Domínio de Teste | Quantidade | Escopo de Validação |
 | :--- | :--- | :--- |
-| `tests/domains/architecture.rs` | 3 testes | Invariantes mecânicas de arquitetura (teto de 500 linhas, ausência de comentários e matriz adversarial). |
+| `tests/domains/architecture.rs` | 4 testes | Invariantes mecânicas de arquitetura (teto de 500 linhas, ausência de comentários, matriz adversarial e sincronização de metadados). |
 | `tests/domains/protocol_and_cli.rs` | 13 testes | Protocolo `stream-json`, NDJSON, buffer 16MB, flags CLI e `--version` / `-V`. |
 | `tests/domains/engine_and_session.rs` | 10 testes | Subprocesso `agy`, isolamento POSIX `setpgid`/`killpg`, replay e multiplexação MPSC. |
 | `tests/domains/cache_and_markdown.rs` | 16 testes | RenderCache L1/L2 $O(1)$, streaming Markdown, realce `syntect` e cards de ferramentas. |
@@ -117,4 +119,4 @@ A suíte de testes automatizada do Frontal (versão `0.7.0`) é compilada em bin
 | `tests/domains/editor_and_history.rs` | 16 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 29 testes | Ciclo de abas, streaming em segundo plano, modais, diff viewer, DialogSelect e dimming backdrop. |
 | `tests/domains/tui_integration/` | 16 testes | Layout OpenCode, tema Atlas Crimson, welcome state, context sidebar, popover 2 colunas e dimensões adversariais. |
-| **Total** | **118 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
+| **Total** | **119 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
