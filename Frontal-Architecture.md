@@ -65,8 +65,9 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Ciclo de Vida:** Criação de novas sessões com `Ctrl + T` e encerramento com `Ctrl + W`.
 - **Isolamento de Segundo Plano:** Abas em background acumulam deltas e eventos sem processar layout visual de Nível 2, preservando o orçamento de 60 FPS do terminal. Notificações sensoriais (OSC 9 / OSC 777 / Bell) disparam sob conclusão de turnos em background.
 
-### 2.5 Diálogos Modais (`ui/modal/` & `ui/diff.rs`)
+### 2.5 Diálogos Modais & Guardião de Segurança (`ui/modal/`, `security.rs` & `ui/diff.rs`)
 - **Pilha de Modais (`ModalStack`):** Captura prioritária e exclusiva de teclas com foco protegido.
+- **Guardião de Contenção e Confirmação (`security.rs` & `ui/modal/danger.rs`):** Matriz determinística de avaliação de risco (`DangerAssessment`, `RiskCategory`) que intercepta chamadas destrutivas (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`, `DROP DATABASE`, etc.), suspendendo o fluxo de eventos em `suspended_events` até confirmação explícita via `DangerConfirmationModal` (`Enter` aprova, `Esc`/`Ctrl+C` bloqueia e interrompe).
 - **Backdrop Dimming Overlay:** Escurecimento visual automático da tela de fundo (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`) com foco e atenção direcionados ao diálogo ativo.
 - **Componente Genérico `DialogSelect<T>` (`ui/modal/select.rs`):** Componente unificado para diálogos de seleção (Card #19), com busca multitermo (título, categoria, descrição, atalho, badge), agrupamento visual por categoria, scroll offset persistente e navegação ergonômica completa (`Up`/`Down`, `Ctrl+N`/`Ctrl+P`, `Ctrl+J`/`Ctrl+K`, `PageUp`/`PageDown`, `Home`/`End`).
 - **Seletor de Modelos e Esforço (`ModelEffortModal`):** Interface em tela única com busca incremental em tempo real, normalização automática de catálogo (`normalize_catalog`) desacoplando sufixos de esforço e *slider* horizontal de reasoning (`◀ ●──◎──● ▶`) controlado por `Left`/`Right`/`Tab`/`BackTab`.
