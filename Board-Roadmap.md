@@ -201,7 +201,7 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 
 ---
 
-### Fase 5: Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode [EM PROGRESSO — v0.7.0]
+### Fase 5: Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode [EM PROGRESSO — v0.7.1]
 - [x] **Faixa Colorida Contínua de Usuário:** Bloco de prompt do operador renderizado com preenchimento 100% em largura (`BG_USER_CONTAINER`), destacando a intervenção do usuário do fluxo do modelo.
 - [x] **Simetria Vertical e Indentação:** Indentação uniforme de 3 colunas para blocos de assistente, raciocínio (`thought`), ferramentas e erros, alinhando visualmente a coluna de texto com a margem `" ┃ "` do usuário.
 - [x] **Sumário Discreto de Turno:** Telemetria inline minimalista no rodapé de cada turno finalizado (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada pelo contrato `TurnMeta`.
