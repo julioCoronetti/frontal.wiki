@@ -23,5 +23,5 @@ O objetivo do projeto é construir um harness rápido, responsivo e determiníst
 - **[[Frontal-Architecture]]**: Dossiê técnico da implementação em Rust (v0.7.1), topologia de módulos, cache L2 a 60 FPS, gerenciamento de abas multissessão, modais, tema visual Atlas Crimson e suíte unificada com 119 testes em 8 domínios.
 
 ### Projeto e Planejamento
-- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões e roadmap de fases (Fases 1 a 4 concluídas; Fase 5 em desenvolvimento ativo na v0.7.1).
+- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões, capacidades consolidadas (v0.7.1, 119 testes) e evolução contínua por cards do Project Board.
 - [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).

@@ -1,6 +1,6 @@
 # Planejamento Arquitetural, Stack e Roadmap do Frontal
 
-Documento oficial de especificação técnica da arquitetura, ecossistema de crates em Rust e fases de implementação do **Frontal**, consolidado após a engenharia reversa exaustiva do **Antigravity CLI (`agy`)** e do **OpenCode**.
+Documento oficial de especificação técnica da arquitetura, ecossistema de crates em Rust, domínios de capacidade e fluxo contínuo por cards do **Frontal**, consolidado após a engenharia reversa exaustiva do **Antigravity CLI (`agy`)** e do **OpenCode**.
 
 ---
 
@@ -34,7 +34,7 @@ A seleção de crates foi rigorosamente avaliada para garantir velocidade de com
 | **Realce de Sintaxe** | `syntect` | `5.x` (`default-fancy`) | Destaque sintático incremental por linha (`HighlightLines`) com 150+ gramáticas embutidas sem compilação de bibliotecas C. |
 | **Persistência Local** | `rusqlite` | `0.32.x` (`bundled`) | SQLite embutido configurado em modo WAL para histórico de comandos, metadados de sessões e cache local. |
 | **Área de Transferência** | `arboard` + OSC 52 | `3.x` | Acesso nativo ao clipboard do sistema operacional com escape sequence OSC 52 para ambientes remotos (SSH). |
-| **Terminal Virtual (PTY)** | `portable-pty` | `0.8.x` (escopo futuro) | Extensão opcional futura caso seja integrado um emulador de terminal interativo embutido (fora do MVP Fases 1–4). |
+| **Terminal Virtual (PTY)** | `portable-pty` | `0.8.x` (escopo futuro) | Extensão opcional futura caso seja integrado um emulador de terminal interativo embutido (fora do escopo ativo). |
 
 ---
 
@@ -117,13 +117,13 @@ A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode
 
 ---
 
-## 4. Roadmap de Fases de Implementação e Critérios de Aceite (Exit Gates)
+## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.7.1)
 
-O desenvolvimento do Frontal está estruturado em fases incrementais e desacopladas, com entregas falsificáveis e critérios estritos de saída em cada marco.
+A arquitetura do Frontal é organizada em domínios modulares de capacidade, evoluindo em fluxo contínuo orientado por cards do Project Board com critérios estritos de invariância e qualidade.
 
 ---
 
-### Fase 1: Fundação, Protocolo e IPC Headless (MVP Engine) [CONCLUÍDA]
+### 4.1 Fundação, Protocolo e IPC Headless
 - [x] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/julio_regino/workspace/Github/frontal/AGENTS.md)).
 - [x] Envelope de eventos internos multiplexado com `(SessionId, EngineEvent)` desde a fundação.
 - [x] Deserialização `serde` tipada do protocolo `stream-json` (`init`, `step_update`, `result`, chamadas de ferramentas e telemetria de uso), com tratamento resiliente de campos desconhecidos.
@@ -132,7 +132,7 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 - [x] Isolamento POSIX robusto: liderança de grupo (`process_group(0)`), `PR_SET_PDEATHSIG` na thread principal, validação de `getppid()` no `pre_exec` e método `EngineHandle::interrupt()` despachando `killpg(pgid, SIGINT)`.
 - [x] Driver CLI headless (`cargo run -- --headless --prompt "..."` e `--replay-file <path>`) para verificação ponta a ponta sem TUI.
 
-#### Gate de Saída — Fase 1 [APROVADO]
+#### Invariantes Consolidadas — Fundação e IPC
 - **Contrato Tipado Completo:** 100% dos eventos reais do `agy 1.4.7` mapeados sem falhas de parse em testes unitários.
 - **Resiliência de Buffer:** Leitura de payloads NDJSON de até 16 MB sem estouro de buffer nem travamento de backpressure.
 - **Zero Processos Órfãos:** Testes comprovando que encerramento normal, erro de pipe, `SIGINT` ou `kill -9` do Frontal finalizam imediatamente todos os subprocessos filhos.
@@ -140,7 +140,7 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 
 ---
 
-### Fase 2A: Core TUI, Viewport da Conversa e Cache de 2 Níveis [CONCLUÍDA]
+### 4.2 Core TUI, Viewport da Conversa e Cache de 2 Níveis
 - [x] Inicialização limpa de terminal com `crossterm` e `ratatui`: modo raw, alternate screen, TrueColor e `EnableBracketedPaste`.
 - [x] Registro de `std::panic::set_hook` para restauração garantida do terminal (`disable_raw_mode`, `LeaveAlternateScreen`) antes de abortar.
 - [x] Loop de eventos com renderização assíncrona desacoplada a 60 FPS debounced.
@@ -149,44 +149,44 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 - [x] Implementação do widget provisório `MinimalInputStub` (~40 linhas) para digitação básica (`String`, `Backspace`, `Enter`) viabilizando testes de turnos na TUI antes do editor avançado.
 - [x] Testes de layout e renderização com `ratatui::backend::TestBackend` sem necessidade de TTY interativo.
 
-#### Gate de Saída — Fase 2A [APROVADO]
+#### Invariantes Consolidadas — Core TUI e Cache
 - **Invariante $O(1)$ de Renderização:** Em conversa com centenas de mensagens, os turnos consolidados registram zero recomputações de layout a cada novo token no turno ativo.
 - **Sticky Scroll Determinístico:** Testes automatizados cobrindo auto-scroll, desancoragem sob `ScrollUp` e reancoragem sob `ScrollDown`.
 - **Restauração Limpa:** Zero corrupção de terminal em caso de pânico ou cancelamento.
 
 ---
 
-### Fase 2B: Streaming de Markdown, Realce Incremental e Tool Cards [CONCLUÍDA]
+### 4.3 Streaming de Markdown, Realce Incremental e Tool Cards
 - [x] Pipeline incremental de Markdown sobre `pulldown-cmark`, tolerante a cercas de código e tabelas abertas durante o streaming.
 - [x] Realce sintático incremental com `syntect` preservando checkpoints `(ParseState, HighlightState)` por linha concluída.
 - [x] Cards visuais dedicados para execução de ferramentas (`running`, `completed`, `error`) com exibição de parâmetros e saídas.
 - [x] Blocos colapsáveis de raciocínio interno (*thought blocks*) com toggle via teclado/mouse invalidando apenas o Nível 2 de cache daquela mensagem.
 
-#### Gate de Saída — Fase 2B [APROVADO]
+#### Invariantes Consolidadas — Streaming e Markdown
 - **Estabilidade em Streaming:** Fuzzing com injeção caractere por caractere de Markdown e código complexo com zero *panics*.
 - **Orçamento de Frame:** Renderização a 60 FPS estáveis mesmo durante streaming contínuo de código com mais de 300 linhas.
 - **Cards Operacionais:** Exibição correta dos estados de início e conclusão de ferramentas capturados do protocolo real.
 
 ---
 
-### Fase 3: Editor de Prompt com Tokens Semânticos, Autocomplete e Persistência [CONCLUÍDA]
+### 4.4 Editor de Prompt com Tokens Semânticos, Autocomplete e Persistência
 - [x] Buffer de edição multilinha sobre árvore Rope (`ropey`).
-- [x] Primitiva base de camada flutuante / popover overlay com captura prioritária de teclas (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reutilizável na Fase 4.
+- [x] Primitiva base de camada flutuante / popover overlay com captura prioritária de teclas (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reutilizável no ecossistema modal.
 - [x] Tabela de extmarks para menções semânticas atômicas (`@file`, `/cmd`) com deleção e navegação atômica.
 - [x] Busca assíncrona de arquivos para `@` executada em background sem bloquear o loop de renderização da TUI.
 - [x] Interceptação de pastes volumosos (> 5 linhas): payload armazenado em `HashMap<PasteId, String>` fora do `Rope`, mantendo no buffer apenas o token `[Pasted #id: ~N lines]`.
 - [x] Histórico de entradas navegável e persistência local via `rusqlite` (modo WAL), com schema já estruturado para metadados de sessões.
 - [x] Suporte a clipboard com `arboard` e escape sequence OSC 52 para terminais remotos.
 
-#### Gate de Saída — Fase 3 [APROVADO]
+#### Invariantes Consolidadas — Editor e Persistência
 - **Integridade de Tokens e Cursor:** Deleção de tokens atômicos e expansão transparente de pastes longos no payload JSON sem divergência de cursor.
 - **Zero Bloqueio no Autocomplete:** Digitação fluida mesmo em workspaces com mais de 10.000 arquivos.
 - **Persistência Concorrente Segura:** Gravação e leitura de histórico no SQLite WAL sem contenção na thread principal do Tokio.
 
 ---
 
-### Fase 4: Abas Multissessão, Diálogos Modais e Ergonomia Avançada [CONCLUÍDA]
-- [x] Gerenciamento de abas multissessão (`Alt+1` a `Alt+9`) sobre o `SessionManager` criado na Fase 1.
+### 4.5 Abas Multissessão, Diálogos Modais e Ergonomia Avançada
+- [x] Gerenciamento de abas multissessão (`Alt+1` a `Alt+9`) sobre o `SessionManager` unificado.
 - [x] Isolamento de abas em segundo plano: sessões inativas acumulam AST sem processar layout visual (Nível 2).
 - [x] Pilha de diálogos modais flutuantes sobre a primitiva de overlay com backdrop translúcido e foco exclusivo.
 - [x] Modal de alternância de modelos e parâmetros via **hot-respawn** (`--conversation <UUID>`).
@@ -194,14 +194,14 @@ O desenvolvimento do Frontal está estruturado em fases incrementais e desacopla
 - [x] Visualizador de diffs integrado baseado nos deltas de ferramentas e inspeção sob demanda.
 - [x] Notificações sensoriais (terminal bell e OSC 9 / OSC 777).
 
-#### Gate de Saída — Fase 4 [APROVADO]
+#### Invariantes Consolidadas — Multissessão e Modais
 - **Multissessão Isolada:** 3 sessões simultâneas em streaming sem vazamento de estado visual nem degradação de FPS.
 - **Precedência Modal Estrita:** Modais consom 100% dos eventos de teclado sem vazamento para o editor ou viewport.
 - **Qualidade Rigorosa:** `cargo check`, `cargo clippy -- -D warnings`, `cargo fmt --check` e `cargo test` 100% verdes, sem comentários no código.
 
 ---
 
-### Fase 5: Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode [EM PROGRESSO — v0.7.1]
+### 4.6 Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode (v0.7.1)
 - [x] **Faixa Colorida Contínua de Usuário:** Bloco de prompt do operador renderizado com preenchimento 100% em largura (`BG_USER_CONTAINER`), destacando a intervenção do usuário do fluxo do modelo.
 - [x] **Simetria Vertical e Indentação:** Indentação uniforme de 3 colunas para blocos de assistente, raciocínio (`thought`), ferramentas e erros, alinhando visualmente a coluna de texto com a margem `" ┃ "` do usuário.
 - [x] **Sumário Discreto de Turno:** Telemetria inline minimalista no rodapé de cada turno finalizado (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada pelo contrato `TurnMeta`.
@@ -268,26 +268,26 @@ Como o binário Go do `agy` processa chamadas de ferramentas internamente e reje
 
 ---
 
-### B. Refinamentos de UX, Renderização e Ergonomia Visual (Feedback da Fase 2)
+### B. Refinamentos de UX, Renderização e Ergonomia Visual Consolidados
 
-Com base nos testes visuais empíricos da Fase 2 no terminal real, os seguintes 5 pontos foram catalogados para resolução nas etapas subsequentes de interface (Fase 3 e Fase 4):
+Com base nos testes visuais empíricos no terminal real, os seguintes 5 pontos foram catalogados e consolidados na interface:
 
-#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card) [IMPLEMENTADO NA FASE 5]
+#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card) [CONSOLIDADO]
 - **Problema Observado:** Durante o intervalo entre o envio do prompt pelo operador e a chegada do primeiro token de resposta (ou durante o raciocínio interno do modelo), o feedback `"Thinking..."` / `"Streaming..."` era exibido apenas na barra inferior de status. O corpo do chat permanecia estático sem retorno imediato no campo de visão natural do operador.
 - **Solução Implementada:** Spinner animado inline (`ACCENT_HIGHLIGHT`) e indicador de turno ativo no rodapé do fluxo de mensagens integrado ao `App::render`.
 
-#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy` [CONCLUÍDO COM FALLBACK]
+#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy` [CONSOLIDADO COM FALLBACK]
 - **Problema Observado:** Mesmo com a flag `--effort high` e prompts solicitando raciocínio explícito, o binário nativo `agy` pode omitir deltas `thought` no evento `step_update` do protocolo NDJSON.
 - **Solução Implementada:** Parser e RenderCache suportam nativamente blocos colapsáveis de raciocínio, mantendo fallback de exibição graciosa quando o motor emite diretamente a resposta consolidada.
 
-#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais) [IMPLEMENTADO NA FASE 5]
+#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais) [CONSOLIDADO]
 - **Problema Observado:** O renderer de Markdown prefixava visualmente os cabeçalhos com marcadores `#`, `##` e `###`. Ao selecionar e copiar o texto diretamente pelo emulador de terminal, esses marcadores eram copiados junto.
 - **Solução Implementada:** Cabeçalhos estilizam visualmente com peso tipográfico e cores (`BOLD`, cor de acento) e padding vertical, eliminando `#` literais da árvore de renderização.
 
-#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia) [IMPLEMENTADO NA FASE 2/5]
+#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia) [CONSOLIDADO]
 - **Problema Observado:** O fluxo de conversa colava à base inferior da tela mesmo para respostas de poucas linhas, distorcendo seleção e rolagem.
 - **Solução Implementada:** Alinhamento adaptativo no viewport: `Top-Aligned` quando o volume de linhas for menor que a altura visível, ativando sticky scroll ancorado na base apenas quando o conteúdo exceder a tela.
 
-#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input) [IMPLEMENTADO NA FASE 5]
+#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input) [CONSOLIDADO]
 - **Problema Observado:** A última linha da conversa encostava diretamente na barra de status e caixa de digitação, sem respiro visual.
 - **Solução Implementada:** Margens verticais e layout bipartido no Ratatui com respiro e layout ergonômico OpenCode.
