@@ -117,7 +117,7 @@ A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode
 
 ---
 
-## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.7.1)
+## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.8.0)
 
 A arquitetura do Frontal é organizada em domínios modulares de capacidade, evoluindo em fluxo contínuo orientado por cards do Project Board com critérios estritos de invariância e qualidade.
 
@@ -214,6 +214,15 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 - [x] **Componente Genérico `DialogSelect<T>` (Card #19):** Diálogo unificado de seleção com busca multitermo, categorias e navegação ergonômica para `/diff`, `/respawn` e `Ctrl+P`.
 - [x] **Atalhos Readline & Edição Confortável:** Erradicação do `MinimalInputStub`, edição nativa $O(1)$ sobre `ropey` com extmarks atômicos, undo agrupado (`Ctrl+Z`) e navegação estilo Readline (`Ctrl+A`, `Ctrl+U`).
 - [x] **Suíte Unificada de Testes:** 123 testes automatizados em 8 domínios herméticos em `tests/suite.rs` cobrindo layout, fidelidade de clipboard, latência < 2ms em 60 FPS e imunidade a redimensionamento.
+
+---
+
+### 4.7 Guardião de Contenção para Comandos Destrutivos e Confirmação Modal (Card #24 - v0.8.0)
+- [x] **Matriz Determinística de Risco (`src/security.rs`):** Avaliação de risco (`DangerAssessment`, `RiskCategory`) cobrindo deleção recursiva (`rm -rf`, `rmdir`), VCS destrutivo (`git reset --hard`, `clean -fd`, `push -f`, `branch -D`), manipulação de disco (`dd`, `mkfs`, `shred`) e SQL destrutivo (`DROP`, `TRUNCATE`), com suporte a flags globais de Git e CLI de bancos (`psql`, `sqlite3`, `mysql`).
+- [x] **Zero Falsos Positivos:** Ignora comandos seguros de leitura (`cat`, `ls`, `grep`, `echo`) e chamadas de ferramentas de leitura/escrita de arquivos (`write_file`, `edit_file`).
+- [x] **Modal de Confirmação (`DangerConfirmationModal`):** Diálogo com borda rubi, largura dinâmica baseada em conteúdo (58–76 colunas) e altura compactada (11–12 linhas), com aprovação via `Enter` e bloqueio via `Esc` ou `Ctrl+C`.
+- [x] **Suspensão de Streaming:** Interceptação imediata no fluxo assíncrono que suspende novos eventos em `suspended_events` até autorização do operador.
+- [x] **Isolamento de Estado:** Sincronização e preservação de estado seguro durante o ciclo de swap de abas (`App` ↔ `TabState`).
 
 ---
 
