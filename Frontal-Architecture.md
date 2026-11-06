@@ -74,6 +74,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Command Palette (`Ctrl + P`):** Acesso instantâneo a todas as rotinas e ações do harness implementado sobre `DialogSelect`.
 - **Diff Viewer Integrado:** Visualização e navegação de diffs de código com realce de sintaxe de adições e remoções.
 - **Hot-Respawn Modal:** Alternância rápida de modelos e parâmetros preservando o UUID da conversa (`--conversation`).
+- **Seletor de Sessões Anteriores (`/resume`):** Diálogo de retomada de conversas baseado em `DialogSelect<ModalAction>` que consulta o histórico de sessões persistido no SQLite WAL com deduplicação por UUID, busca instantânea e disparo transparente de hot-respawn.
 
 ### 2.6 Estética Simétrica OpenCode & Integridade de Clipboard (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
 - **Faixa de Usuário 100% Contínua:** Bloco de prompt do operador destacado com fundo preenchido de ponta a ponta (`BG_USER_CONTAINER`).
