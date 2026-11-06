@@ -300,3 +300,36 @@ Com base nos testes visuais empíricos no terminal real, os seguintes 5 pontos f
 #### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input) [CONSOLIDADO]
 - **Problema Observado:** A última linha da conversa encostava diretamente na barra de status e caixa de digitação, sem respiro visual.
 - **Solução Implementada:** Margens verticais e layout bipartido no Ratatui com respiro e layout ergonômico OpenCode.
+
+---
+
+### C. Suporte Multi-Backend: Integração com OpenCode e Isolamento Estrito do Agy (Card #26 - Backlog)
+
+#### 1. Visão Geral e Motivação
+- **Objetivo:** Permitir que o Frontal opere como harness TUI tanto para o Antigravity (`agy`) quanto para o OpenCode, viabilizando o uso de múltiplos provedores (Anthropic Claude, OpenAI, DeepSeek, etc.) e credenciais já configuradas no ambiente OpenCode.
+- **Premissa Inegociável:** Manter o backend padrão do `agy` 100% isolado, intacto e sem camadas intermediárias que gerem regressões ou risco de detecção/bloqueio pelo Google.
+- **Status do Card:** Backlog / Especificação Preliminar (a ser refinado após a conclusão dos cards ativos e consolidação das branches correntes).
+
+#### 2. Funcionalidades Principais Planejadas
+- **Abstração Desacoplada de Motores (`SessionEngine`):**
+  - Módulos de motor completamente independentes (`AgyEngine` e `OpenCodeEngine`), compartilhando apenas o canal interno de despacho `mpsc::Sender<SessionEnvelope>`.
+- **Execução Sob Demanda (*Lazy Spawning*):**
+  - Instanciação de processos do OpenCode exclusivamente quando a aba configurada exigir, com encerramento de grupo de processos (`killpg`) ao fechar a sessão.
+- **Tradução e Streaming de Protocolo:**
+  - Conversão dos eventos de saída do OpenCode para a tipagem canônica `StreamEvent` consumida pelo Frontal.
+- **Seleção Dinâmica de Modelos (`/model`):**
+  - Apresentação de modelos em formato `<provider>/<model>` específicos do OpenCode sem corromper configurações ou flags do `agy`.
+- **Governança Automatizada de Upstream:**
+  - Workflow no GitHub Actions para monitoramento de novas releases estáveis do OpenCode e abertura automática de issues de acompanhamento.
+
+#### 3. Requisitos Arquiteturais e Mitigações Críticas (Diretrizes do Advisor)
+- **Segurança e Permissões sem Deadlock:**
+  - Injeção obrigatória de permissões pré-configuradas no ambiente do subprocesso OpenCode (`OPENCODE_PERMISSION`) para evitar bloqueios interativos no backend Effect-TS.
+  - Congelamento físico do processo via `SIGSTOP`/`SIGCONT` para ferramentas perigosas detectadas pelo Guardião de Segurança.
+- **Adequação ao Ciclo de Vida do Subprocesso:**
+  - Tratamento da semântica de processo por turno (evitando `BrokenPipe` em `stdin`).
+- **Mapeamento Monotônico no RenderCache:**
+  - Tabela interna de tradução de `callID` (strings alfanuméricas) para `step_index: u64` para impedir duplicação visual de cards de ferramentas.
+- **Particionamento Estrito de Configuração e Histórico:**
+  - Isolamento de chaves no `config.toml`, desativação de `strip_effort_suffix` para modelos externos e coluna discriminadora `backend` no `history.db` para não poluir o banco do Antigravity.
+
