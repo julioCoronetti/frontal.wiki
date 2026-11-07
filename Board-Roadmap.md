@@ -303,7 +303,7 @@ Com base nos testes visuais empíricos no terminal real, os seguintes 5 pontos f
 
 ---
 
-### C. Suporte Multi-Backend: Integração com OpenCode e Isolamento Estrito do Agy (Card #26 - Backlog)
+### C. Suporte Multi-Backend: Integração com OpenCode e Isolamento Estrito do Agy (Card #27 - Backlog)
 
 #### 1. Visão Geral e Motivação
 - **Objetivo:** Permitir que o Frontal opere como harness TUI tanto para o Antigravity (`agy`) quanto para o OpenCode, viabilizando o uso de múltiplos provedores (Anthropic Claude, OpenAI, DeepSeek, etc.) e credenciais já configuradas no ambiente OpenCode.
