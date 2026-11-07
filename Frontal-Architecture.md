@@ -109,7 +109,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 
 ## 4. Cobertura de Testes e Gates de Qualidade
 
-A suíte de testes automatizada do Frontal (versão `0.8.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 129 testes aprovados:
+A suíte de testes automatizada do Frontal (versão `0.8.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 133 testes aprovados:
 
 | Domínio de Teste | Quantidade | Escopo de Validação |
 | :--- | :--- | :--- |
@@ -117,8 +117,8 @@ A suíte de testes automatizada do Frontal (versão `0.8.0`) é compilada em bin
 | `tests/domains/protocol_and_cli.rs` | 13 testes | Protocolo `stream-json`, NDJSON, buffer 16MB, flags CLI e `--version` / `-V`. |
 | `tests/domains/engine_and_session.rs` | 10 testes | Subprocesso `agy`, isolamento POSIX `setpgid`/`killpg`, replay e multiplexação MPSC. |
 | `tests/domains/cache_and_markdown.rs` | 16 testes | RenderCache L1/L2 $O(1)$, streaming Markdown, realce `syntect` e cards de ferramentas. |
-| `tests/domains/viewport_and_clipboard.rs` | 15 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
+| `tests/domains/viewport_and_clipboard.rs` | 16 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
 | `tests/domains/editor_and_history.rs` | 16 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 38 testes | Ciclo de abas, streaming em segundo plano, modais, diff viewer, DialogSelect e dimming backdrop. |
-| `tests/domains/tui_integration/` | 17 testes | Layout OpenCode, tema Atlas Crimson, welcome state, context sidebar, popover 2 colunas e dimensões adversariais. |
-| **Total** | **129 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
+| `tests/domains/tui_integration/` | 20 testes | Layout OpenCode, tema Atlas Crimson, welcome state, context sidebar, popover 2 colunas e dimensões adversariais. |
+| **Total** | **133 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
