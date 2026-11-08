@@ -226,6 +226,30 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 
 ---
 
+### 4.8 Visual Minimalista, Expansão Interativa e Navegação por Mouse em Modais (Card #25 - In Review)
+- [x] **Markdown Loose Lists (`src/ui/markdown/parse.rs`):** Buffering de marcadores de lista pendentes para evitar que o fechamento de parágrafos (`TagEnd::Paragraph`) capture prematuramente spans de itens de lista, eliminando marcadores órfãos em linhas isoladas (`d89a013`).
+- [x] **Estilização Minimalista de Thoughts e Ferramentas (`src/ui/cache/format.rs`):** Substituição de badges ruidosos (`[DONE]`, `[RUNNING]`) por marcador circular `●` discreto (verde para concluído, amarelo para em execução e vermelho para erro). Adoção do padrão OpenCode para raciocínio (`+ Thought` / `- Thought`) com borda lateral em `ACCENT_RUBY` (`│ `) e saída indentada (`8979869`).
+- [x] **Limpeza de Margens e Tags Ruidosas (`src/ui/app/render.rs`):** Remoção de tags `[auto]` do título do container de prompt e do rodapé do turno (`▣`), alinhando o fluxo de mensagens e o spinner à esquerda na coluna 0.
+- [x] **Navegação e Seleção com Mouse em Modais (`src/ui/modal/select.rs`, `src/ui/modal/mod.rs`, `src/ui/app/events.rs`):** Suporte a clique de mouse e rolagem no componente genérico `DialogSelect`, permitindo selecionar e disparar ações diretamente com clique esquerdo compensando o deslocamento visual de cabeçalhos de categoria (`[Current Sessions]` e `[Past Sessions]`) (`d80a9a3`).
+
+---
+
+### 4.9 Comandos de Produtividade: /new, /usage e /resume com Hidratação Real (Card #22 - In Progress)
+- [ ] **Comando `/new`:** Abertura de nova aba limpa ou reinicialização de aba atual vazia sem persistência desnecessária.
+- [ ] **Comando `/usage`:** Modal de telemetria acumulada de tokens por modelo e turno na sessão ativa.
+- [ ] **Comando `/resume` com Hidratação Real de Histórico:**
+  - Leitura e hidratação do `RenderCache` a partir de `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` ao retomar uma sessão, eliminando o viewport vazio ou tela de splash persistente.
+  - Preservação do título semântico da sessão (ex.: `"Eae"` em `conversation_summaries.db`), evitando sobrescrita pelo UUID bruto em `tab.title` e no histórico SQLite.
+  - Imutabilidade do timestamp histórico no seletor de sessões, impedindo que seja atualizado indevidamente para "just now" antes do envio de um novo prompt pelo operador.
+
+---
+
+### 4.10 Telemetria de Contexto, Gauge Semafórico e Compactação (/compact) (Cards #26 e #28 - Backlog)
+- [ ] **Telemetria de Contexto na Sidebar e Rodapé (Card #26):** Resolução dinâmica de limites por modelo, margem de saturação e retenção de métricas no streaming.
+- [ ] **Compactação Assíncrona de Contexto (/compact - Card #28):** Orquestração assíncrona com hot-respawn sem perda de UUID, semáforo visual de latência e clamping defensivo de saídas de ferramentas no `RenderCache`.
+
+---
+
 ## 5. Especificações de Recursos Futuros (RFCs & Extensibilidade)
 
 ### A. Roteamento de Modelos Específicos para Subagentes (Process-Level Agent Routing)
