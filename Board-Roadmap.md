@@ -227,6 +227,9 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 ---
 
 ### 4.8 Visual Minimalista, Expansão Interativa e Navegação por Mouse em Modais (Card #25 - In Review)
+- [x] **Sanitização de Ferramentas e Auto-Colapso (`6d41ea6`, `9bc9ac5`):** Limpeza de caracteres de controle de terminal (`\r` e escapes ANSI), auto-colapso ao concluir execução e alternância interativa (accordion) sob clique esquerdo do mouse na linha de comando.
+- [x] **Fila de Staging de Prompts e Barreira de Turno (`b44ed35`, `9bc9ac5`):** Bufferização em `queued_prompts` e `pending_engine_prompts` integrada no ciclo `std::mem::swap` entre `App` e `TabState`, bloqueando concorrência de turnos e despachando automaticamente na conclusão.
+- [x] **Interceptação de Slash Commands Desconhecidos (`9bc9ac5`):** Interceptação na camada local da TUI de comandos iniciando com `/` não mapeados, exibindo bloco de erro imediato sem vazamento para o subprocesso do motor.
 - [x] **Markdown Loose Lists (`src/ui/markdown/parse.rs`):** Buffering de marcadores de lista pendentes para evitar que o fechamento de parágrafos (`TagEnd::Paragraph`) capture prematuramente spans de itens de lista, eliminando marcadores órfãos em linhas isoladas (`d89a013`).
 - [x] **Estilização Minimalista de Thoughts e Ferramentas (`src/ui/cache/format.rs`):** Substituição de badges ruidosos (`[DONE]`, `[RUNNING]`) por marcador circular `●` discreto (verde para concluído, amarelo para em execução e vermelho para erro). Adoção do padrão OpenCode para raciocínio (`+ Thought` / `- Thought`) com borda lateral em `ACCENT_RUBY` (`│ `) e saída indentada (`8979869`).
 - [x] **Limpeza de Margens e Tags Ruidosas (`src/ui/app/render.rs`):** Remoção de tags `[auto]` do título do container de prompt e do rodapé do turno (`▣`), alinhando o fluxo de mensagens e o spinner à esquerda na coluna 0.
