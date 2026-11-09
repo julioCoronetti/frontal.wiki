@@ -213,7 +213,7 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 - [x] **Popover de Autocompletação em 2 Colunas:** Menu flutuante alinhado com janela deslizante de 8 itens para comandos locais e arquivos.
 - [x] **Componente Genérico `DialogSelect<T>` (Card #19):** Diálogo unificado de seleção com busca multitermo, categorias e navegação ergonômica para `/diff`, `/respawn` e `Ctrl+P`.
 - [x] **Atalhos Readline & Edição Confortável:** Erradicação do `MinimalInputStub`, edição nativa $O(1)$ sobre `ropey` com extmarks atômicos, undo agrupado (`Ctrl+Z`) e navegação estilo Readline (`Ctrl+A`, `Ctrl+U`).
-- [x] **Suíte Unificada de Testes:** 133 testes automatizados em 8 domínios herméticos em `tests/suite.rs` cobrindo layout, fidelidade de clipboard, latência < 2ms em 60 FPS e imunidade a redimensionamento.
+- [x] **Suíte Unificada de Testes:** 147 testes automatizados em 8 domínios herméticos em `tests/suite.rs` cobrindo layout, fidelidade de clipboard, latência < 2ms em 60 FPS e imunidade a redimensionamento.
 
 ---
 
