@@ -110,7 +110,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 
 ## 4. Cobertura de Testes e Gates de Qualidade
 
-A suíte de testes automatizada do Frontal (versão `0.8.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 150 testes aprovados:
+A suíte de testes automatizada do Frontal (versão `0.9.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 150 testes aprovados:
 
 | Domínio de Teste | Quantidade | Escopo de Validação |
 | :--- | :--- | :--- |

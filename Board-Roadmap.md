@@ -117,7 +117,7 @@ A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode
 
 ---
 
-## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.8.0)
+## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.9.0)
 
 A arquitetura do Frontal é organizada em domínios modulares de capacidade, evoluindo em fluxo contínuo orientado por cards do Project Board com critérios estritos de invariância e qualidade.
 
@@ -237,7 +237,7 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 
 ---
 
-### 4.9 Comandos de Produtividade: /new, /quota e /resume com Hidratação Real (Card #22 - In Progress)
+### 4.9 Comandos de Produtividade: /new, /quota e /resume com Hidratação Real (Card #22 - v0.9.0)
 - [x] **Comando `/new`:** Abertura de nova aba limpa ou reinicialização de aba atual vazia sem persistência desnecessária.
 - [x] **Comando `/quota`:** Modal de quotas de modelos (`Gemini Models`, `Claude and GPT models`, `Gemini 4 Argon`), dual-limit (semanal e 5 horas), plano e conta, extraído via subprocesso assíncrono one-shot do `agy` com isolamento POSIX, cache TTL de 60s em memória e design alinhado aos padrões do Frontal.
 - [x] **Comando `/resume` com Hidratação Real de Histórico:**
