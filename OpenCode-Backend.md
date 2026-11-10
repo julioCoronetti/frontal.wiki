@@ -1,196 +1,196 @@
-# Especificação Técnica: Backend do OpenCode
+# Technical Specification: OpenCode Backend
 
-Documento técnico de especificação exaustiva do motor de execução, ciclo de turnos agênticos, sistema de ferramentas, camada de persistência relacional e adaptadores de modelo do **OpenCode** (`github.com/anomalyco/opencode`), obtido via análise estática do código-fonte e especificações formais do repositório.
-
----
-
-## 1. Visão Geral do Backend e Filosofia de Design
-
-O backend do OpenCode é completamente desacoplado da interface gráfica e do terminal, podendo ser executado em três topologias distintas:
-
-1. **Worker Thread via RPC In-Memory (`packages/opencode/src/cli/tui/worker.ts`)**: Topologia padrão quando o usuário executa a TUI interativa local (`opencode`). O motor backend opera isolado em uma thread trabalhadora, comunicando-se com a TUI através de RPC sobre message ports e requisições HTTP/SSE virtualizadas em memória (`http://opencode.internal`).
-2. **Servidor Headless HTTP/SSE Permanente (`packages/opencode/src/server/server.ts`)**: Inicializado via `opencode serve`, fornecendo suporte a conexões remotas via TCP com cabeçalhos de autenticação e streaming via Server-Sent Events (SSE) e WebSockets.
-3. **Embedded Runtime In-Process (`@opencode-ai/sdk-next`)**: Modelo de execução direta que executa o `HttpRouter` do Effect em memória sem abrir portas de rede, voltado para automações e SDKs programáticos.
-
-O backend é inteiramente modelado sob **Effect-TS** (`effect@4.0.0-beta.83`). Cada subsistema é declarado como um serviço injetável (`Context.Service`), combinando camadas com `Layer`, executando tarefas em concorrência estruturada através de *Fibers* e liberando recursos de forma atômica e determinística via `Scope.Scope`.
+Exhaustive technical specification document of the execution engine, agentic turn loop, tool system, relational persistence layer, and model adapters of **OpenCode** (`github.com/anomalyco/opencode`), obtained via static code analysis and formal repository specifications.
 
 ---
 
-## 2. O Ciclo de Turno Agêntico (Turn Loop & Prompt Engine)
+## 1. Backend Overview and Design Philosophy
 
-O fluxo central de orquestração agêntica reside em `packages/opencode/src/session/prompt.ts` (`SessionPrompt.run` / `SessionPrompt.loop`) e é executado em cooperação direta com `packages/opencode/src/session/processor.ts` (`SessionProcessor.Service`).
+The OpenCode backend is completely decoupled from the graphical interface and terminal, running across three distinct topologies:
 
-### A. Algoritmo do Loop Principal (`while (true)`)
+1. **Worker Thread via In-Memory RPC (`packages/opencode/src/cli/tui/worker.ts`)**: Default topology when running the local interactive TUI (`opencode`). The backend engine operates isolated in a worker thread, communicating with the TUI via RPC over message ports and virtualized in-memory HTTP/SSE requests (`http://opencode.internal`).
+2. **Persistent Headless HTTP/SSE Server (`packages/opencode/src/server/server.ts`)**: Initialized via `opencode serve`, providing support for remote TCP connections with authentication headers and streaming via Server-Sent Events (SSE) and WebSockets.
+3. **Embedded In-Process Runtime (`@opencode-ai/sdk-next`)**: Direct execution model executing Effect's `HttpRouter` in memory without opening network ports, targeted at automations and programmatic SDKs.
 
-A cada turno de interação com o modelo, a função `SessionPrompt.run` executa a seguinte sequência determinística de etapas:
-
-1. **Transição de Status**: A sessão tem seu estado atualizado para `busy` via `SessionStatus.set(sessionID, { type: "busy" })`.
-2. **Carregamento e Filtragem de Histórico**:
-   - As mensagens ativas da sessão são recuperadas através de `MessageV2.filterCompactedEffect(sessionID)`, aplicando os pontos de corte das compactações anteriores e removendo partes irrelevantes ou obsoletas.
-3. **Inspeção de Continuação e Critério de Parada**:
-   - A última mensagem de usuário (`lastUser`) e a última mensagem de assistente (`lastAssistant`) são identificadas via `MessageV2.latest(msgs)`.
-   - Se o modelo encerrou a resposta (`lastAssistant.finish` é `"stop"`, `"end_turn"` ou similar) **E** não existem chamadas de ferramentas pendentes (`hasToolCalls === false`) **E** a resposta pertence ao prompt atual do usuário, o loop agêntico atinge sua condição de parada e é finalizado com `break`.
-4. **Tarefas em Segundo Plano no Primeiro Passo**:
-   - No primeiro passo de execução (`step === 1`), duas tarefas assíncronas são disparadas em *Fibers* independentes via `Effect.forkIn(scope)`:
-     - Geração de título da sessão (`title(...)`).
-     - Sumarização e cálculo de diffs preliminares (`summary.summarize(...)`).
-5. **Processamento de Tarefas Internas Enfileiradas**:
-   - Tarefas pendentes são inspecionadas via `tasks.pop()`.
-   - Se for uma subtarefa (`task.type === "subtask"`), ela é despachada para o executor de subtarefas (`handleSubtask`).
-   - Se for uma solicitação de compactação (`task.type === "compaction"`), o processo de compactação é executado imediatamente via `compaction.process(...)`.
-6. **Detecção Preventiva de Overflow de Contexto**:
-   - O consumo acumulado de tokens é verificado com `compaction.isOverflow({ tokens, model })`.
-   - Caso o limiar configurado seja violado, uma tarefa de compactação automática é criada (`compaction.create({ auto: true })`) e o loop avança para o próximo ciclo sem chamar o modelo com contexto estourado.
-7. **Resolução de Agente e Validação de Limites de Passos**:
-   - O agente configurado na mensagem (`lastUser.agent`) é instanciado via `agents.get(agentName)`.
-   - O limite máximo de passos configurado no agente (`agent.steps ?? Infinity`) é inspecionado. Se o passo atual atingir o limite (`step >= maxSteps`), a instrução especial `MAX_STEPS_PROMPT` é anexada como guia ao modelo para forçar uma conclusão textual imediata sem novas chamadas de ferramentas.
-8. **Aplicação de Lembretes Dinâmicos**:
-   - Lembretes e itens de pendência ativos são processados e aplicados no histórico via `SessionReminders.apply(...)`.
-9. **Criação da Mensagem do Assistente no Banco**:
-   - Uma nova mensagem `SessionV1.Assistant` é inserida atomicamente no banco SQLite com `MessageID.ascending()`, inicializando custos zerados e contadores de tokens limpos.
-10. **Instanciação do Processador de Streaming**:
-    - O manipulador `handle` é gerado chamando `processor.create({ assistantMessage, sessionID, model })`.
-    - Uma rotina de interrupção (`Effect.onInterrupt`) é vinculada para finalizar e registrar a mensagem caso o processo seja abortado pelo usuário ou por sinal POSIX.
-11. **Resolução e Vinculação de Ferramentas**:
-    - O conjunto de ferramentas permitido para o agente, modelo e permissões da sessão é montado via `SessionTools.resolve(...)`.
-    - Caso o usuário tenha solicitado resposta formatada (`lastUser.format.type === "json_schema"`), a ferramenta especial `StructuredOutput` é injetada dinamicamente.
-12. **Montagem do Contexto de Sistema (System Context)**:
-    - As fontes de contexto ativas são consultadas em paralelo:
-      - Habilidades disponíveis para o agente: `sys.skills(agent)`.
-      - Ambiente de execução e metadados do modelo: `sys.environment(model)`.
-      - Instruções estáticas e dinâmicas do projeto (como `AGENTS.md`): `instruction.system()`.
-      - Definições de ferramentas MCP conectadas: `sys.mcp(agent, permission)`.
-    - Todas as seções são concatenadas em uma lista estruturada de instruções de sistema (`system`).
-13. **Disparo do Stream do Provedor**:
-    - O fluxo de streaming é acionado chamando `handle.process(...)`.
-    - O retorno avalia uma entre três diretivas:
-      - `"continue"`: O turno solicitou ferramentas ou continuou gerando; o loop repete o ciclo para o próximo passo.
-      - `"compact"`: Uma compactação de contexto tornou-se mandatória durante a execução; o loop avança para compactar o histórico.
-      - `"stop"`: O turno foi concluído, ocorreu erro terminal ou a permissão foi negada; o loop é encerrado.
+The backend is entirely modeled under **Effect-TS** (`effect@4.0.0-beta.83`). Every subsystem is declared as an injectable service (`Context.Service`), composing layers via `Layer`, executing tasks in structured concurrency through *Fibers*, and releasing resources atomically and deterministically via `Scope.Scope`.
 
 ---
 
-## 3. O Processador de Streaming (`SessionProcessor`)
+## 2. The Agentic Turn Loop (Turn Loop & Prompt Engine)
 
-Localizado em `packages/opencode/src/session/processor.ts`, o `SessionProcessor` é a máquina de estados que consome os eventos brutos de streaming do LLM (`LLMEvent`), decompõe a saída em partes granulares (`Part`) e persiste as modificações no banco de dados SQLite.
+The core agentic orchestration flow resides in `packages/opencode/src/session/prompt.ts` (`SessionPrompt.run` / `SessionPrompt.loop`) and executes in direct cooperation with `packages/opencode/src/session/processor.ts` (`SessionProcessor.Service`).
 
-### A. Mapeamento de Eventos e Decomposição de Partes
+### A. Main Loop Algorithm (`while (true)`)
 
-| Evento Recebido (`StreamEvent`) | Comportamento Técnico no Backend |
+For each model interaction turn, the `SessionPrompt.run` function executes the following deterministic sequence of steps:
+
+1. **Status Transition**: Session state is updated to `busy` via `SessionStatus.set(sessionID, { type: "busy" })`.
+2. **History Loading and Filtering**:
+   - Active session messages are retrieved via `MessageV2.filterCompactedEffect(sessionID)`, applying cutoff points of previous compactions and pruning irrelevant or obsolete parts.
+3. **Continuation Inspection and Stop Criterion**:
+   - The latest user message (`lastUser`) and assistant message (`lastAssistant`) are identified via `MessageV2.latest(msgs)`.
+   - If the model ended its response (`lastAssistant.finish` is `"stop"`, `"end_turn"`, or similar) **AND** there are no pending tool calls (`hasToolCalls === false`) **AND** the response belongs to the current user prompt, the agentic loop reaches its stop condition and exits via `break`.
+4. **Background Tasks on First Step**:
+   - On the first execution step (`step === 1`), two async tasks are spawned in independent *Fibers* via `Effect.forkIn(scope)`:
+     - Session title generation (`title(...)`).
+     - Preliminary summarization and diff calculation (`summary.summarize(...)`).
+5. **Queued Internal Task Processing**:
+   - Pending tasks are inspected via `tasks.pop()`.
+   - If a subtask (`task.type === "subtask"`), it is dispatched to the subtask executor (`handleSubtask`).
+   - If a compaction request (`task.type === "compaction"`), the compaction process executes immediately via `compaction.process(...)`.
+6. **Preventive Context Overflow Detection**:
+   - Cumulative token consumption is checked with `compaction.isOverflow({ tokens, model })`.
+   - If the configured threshold is violated, an automatic compaction task is created (`compaction.create({ auto: true })`) and the loop advances to the next cycle without calling the model with blown context.
+7. **Agent Resolution and Step Limit Validation**:
+   - The agent configured in the message (`lastUser.agent`) is instantiated via `agents.get(agentName)`.
+   - The agent's configured maximum step limit (`agent.steps ?? Infinity`) is inspected. If the current step reaches the limit (`step >= maxSteps`), the special `MAX_STEPS_PROMPT` instruction is appended to guide the model toward an immediate textual conclusion without further tool calls.
+8. **Dynamic Reminders Application**:
+   - Active reminders and pending items are processed and injected into history via `SessionReminders.apply(...)`.
+9. **Assistant Message Creation in Database**:
+   - A new `SessionV1.Assistant` message is inserted atomically into SQLite with `MessageID.ascending()`, initializing zeroed costs and clean token counters.
+10. **Streaming Processor Instantiation**:
+    - The `handle` processor is created by calling `processor.create({ assistantMessage, sessionID, model })`.
+    - An interrupt routine (`Effect.onInterrupt`) is bound to finalize and record the message should the process be aborted by the user or POSIX signal.
+11. **Tool Resolution and Binding**:
+    - The toolset permitted for the agent, model, and session permissions is assembled via `SessionTools.resolve(...)`.
+    - If formatted output was requested (`lastUser.format.type === "json_schema"`), the special `StructuredOutput` tool is injected dynamically.
+12. **System Context Assembly**:
+    - Active context sources are queried in parallel:
+      - Skills available to the agent: `sys.skills(agent)`.
+      - Execution environment and model metadata: `sys.environment(model)`.
+      - Static and dynamic project instructions (such as `AGENTS.md`): `instruction.system()`.
+      - Connected MCP tool definitions: `sys.mcp(agent, permission)`.
+    - All sections are concatenated into a structured list of system instructions (`system`).
+13. **Provider Stream Dispatch**:
+    - The streaming flow is triggered via `handle.process(...)`.
+    - The return evaluates one of three directives:
+      - `"continue"`: The turn requested tools or continued generation; the loop repeats for the next step.
+      - `"compact"`: Context compaction became mandatory during execution; the loop advances to compact history.
+      - `"stop"`: The turn completed, a terminal error occurred, or permission was denied; the loop terminates.
+
+---
+
+## 3. The Streaming Processor (`SessionProcessor`)
+
+Located in `packages/opencode/src/session/processor.ts`, `SessionProcessor` is the state machine that consumes raw streaming events from the LLM (`LLMEvent`), decomposes output into granular parts (`Part`), and persists modifications to the SQLite database.
+
+### A. Event Mapping and Part Decomposition
+
+| Received Event (`StreamEvent`) | Backend Technical Behavior |
 | :--- | :--- |
-| `reasoning-start` | Inicializa uma parte atômica do tipo `reasoning` (`ReasoningPart`) associada à mensagem do assistente com timestamp inicial e metadados de provedor. |
-| `reasoning-delta` | Aplica o delta de texto recebido diretamente no buffer em memória e invoca `session.updatePartDelta` no banco de dados para sincronização em tempo real via SSE. |
-| `reasoning-end` | Finaliza a parte de raciocínio, preenche o timestamp final e persiste o estado consolidado. |
-| `text-start` | Aloca uma nova parte do tipo `text` (`TextPart`) com ID ascendente monoatômico (`PartID.ascending()`). |
-| `text-delta` | Incrementa o texto acumulado e emite atualização atômica de delta via `session.updatePartDelta`. |
-| `text-end` | Dispara o hook de plugins `experimental.text.complete` permitindo transformações de texto pós-geração, define o timestamp de término e finaliza a parte de texto. |
-| `tool-input-start` / `delta` | Cria ou atualiza uma parte do tipo `tool` (`ToolPart`) em estado `pending`, associada ao `callID` retornado pelo modelo. |
-| `tool-call` | Atualiza a ferramenta para o estado `running`, salvando os argumentos de entrada tipados e associando um `Deferred<void>` para controle de concorrência. |
-| `tool-result` | Recebe a conclusão da execução local, normaliza imagens e anexos (`FilePart`), atualiza o status da parte para `completed`, salva saída e metadados e resolve o `Deferred` da ferramenta. |
-| `tool-error` | Atualiza o estado da ferramenta para `error` com a mensagem descritiva. Caso o erro seja uma rejeição de permissão (`PermissionV1.RejectedError`), sinaliza a interrupção da execução (`ctx.blocked = true`). |
-| `step-start` | Registra o snapshot do repositório antes da execução dos comandos via `snapshot.track()`. |
-| `step-finish` | Registra o snapshot final do passo, gera o patch unificado caso arquivos tenham sido alterados e atualiza a telemetria da sessão (`usage.tokens` e `usage.cost`). |
+| `reasoning-start` | Initializes an atomic `reasoning` part (`ReasoningPart`) attached to the assistant message with initial timestamp and provider metadata. |
+| `reasoning-delta` | Applies the received text delta directly to the in-memory buffer and invokes `session.updatePartDelta` in the database for real-time SSE synchronization. |
+| `reasoning-end` | Finalizes the reasoning part, sets the final timestamp, and persists consolidated state. |
+| `text-start` | Allocates a new `text` part (`TextPart`) with a monotonic ascending ID (`PartID.ascending()`). |
+| `text-delta` | Appends accumulated text and emits an atomic delta update via `session.updatePartDelta`. |
+| `text-end` | Triggers the `experimental.text.complete` plugin hook allowing post-generation text transformations, sets the end timestamp, and finalizes the text part. |
+| `tool-input-start` / `delta` | Creates or updates a `tool` part (`ToolPart`) in `pending` state, bound to the `callID` returned by the model. |
+| `tool-call` | Transitions the tool to `running` state, saving typed input arguments and attaching a `Deferred<void>` for concurrency management. |
+| `tool-result` | Receives local execution completion, normalizes images and attachments (`FilePart`), updates part status to `completed`, persists output and metadata, and resolves the tool `Deferred`. |
+| `tool-error` | Updates tool state to `error` with a descriptive message. If the error is a permission rejection (`PermissionV1.RejectedError`), signals execution halt (`ctx.blocked = true`). |
+| `step-start` | Records repository snapshot prior to command execution via `snapshot.track()`. |
+| `step-finish` | Records the step's final snapshot, generates a unified patch if files were modified, and updates session telemetry (`usage.tokens` and `usage.cost`). |
 
-### B. Proteção contra Loops Infinitos de Ferramentas (Doom Loop Protection)
+### B. Doom Loop Protection
 
-Para impedir que modelos entrem em laços infinitos executando ferramentas em falha contínua:
-1. Limiar fixo: `DOOM_LOOP_THRESHOLD = 3`.
-2. A cada evento `tool-call`, o processador inspeciona as últimas 3 partes da mensagem via `MessageV2.parts(messageID)`.
-3. Se as últimas 3 chamadas forem para a **mesma ferramenta** com os **mesmos parâmetros JSON exatos**:
-   - A execução é imediatamente congelada.
-   - O processador aciona o subsistema de permissão solicitando autorização explícita do usuário: `permission.ask({ permission: "doom_loop", ... })`.
+To prevent models from entering infinite loops executing failing tools repeatedly:
+1. Fixed threshold: `DOOM_LOOP_THRESHOLD = 3`.
+2. At each `tool-call` event, the processor inspects the last 3 message parts via `MessageV2.parts(messageID)`.
+3. If the last 3 calls target the **same tool** with the **exact same JSON parameters**:
+   - Execution is frozen immediately.
+   - The processor triggers the permission subsystem requesting explicit user confirmation: `permission.ask({ permission: "doom_loop", ... })`.
 
 ---
 
-## 4. O Sistema de Execução de Ferramentas e Bounding de Saída
+## 4. Tool Execution System and Output Bounding
 
-O catálogo de ferramentas nativas é gerenciado pelo `ToolRegistry` (`packages/opencode/src/tool/registry.ts`) e amarrado à sessão por `SessionTools.resolve` (`packages/opencode/src/session/tools.ts`).
+The native tool catalog is managed by `ToolRegistry` (`packages/opencode/src/tool/registry.ts`) and bound to the session via `SessionTools.resolve` (`packages/opencode/src/session/tools.ts`).
 
-### A. Catálogo Nativo de Ferramentas
+### A. Native Tool Catalog
 
-| Ferramenta | Arquivo Fonte | Responsabilidade e Comportamento Operacional |
+| Tool | Source File | Operational Responsibility & Behavior |
 | :--- | :--- | :--- |
-| `read` | `src/tool/read.ts` | Leitura de arquivos com paginação de offset e limite estrito de linhas para proteção de memória. |
-| `write` | `src/tool/write.ts` | Criação e escrita atômica de arquivos no disco, criando diretórios intermediários automaticamente. |
-| `edit` | `src/tool/edit.ts` | Substituição exata de blocos contíguos de texto no código-fonte, garantindo unicidade do alvo de edição. |
-| `apply_patch` | `src/tool/apply_patch.ts` | Aplicação de diffs unificados no repositório de trabalho via Git. |
-| `shell` | `src/tool/shell.ts` | Execução assíncrona de comandos no sistema operacional, com suporte a subprocessos PTY, captura contínua de buffers e propagação de sinais POSIX. |
-| `glob` / `grep` | `src/tool/glob.ts`, `grep.ts` | Descoberta e busca de texto estruturada no projeto, respeitando automaticamente regras do `.gitignore`. |
-| `lsp` | `src/tool/lsp.ts` | Cliente Language Server Protocol integrado que consulta definições de símbolos, referências e diagnósticos em tempo real. |
-| `task` | `src/tool/task.ts` | Orquestrador de subagentes concorrentes em primeiro plano (bloqueante) ou segundo plano (assíncrono). |
-| `skill` | `src/tool/skill.ts` | Descoberta dinâmica e injeção do corpo de habilidades personalizadas salvas no projeto ou na configuração do usuário. |
-| `question` | `src/tool/question.ts` | Apresentação de formulários de perguntas interativas síncronas com opções pré-definidas ou campo livre. |
-| `plan` | `src/tool/plan.ts` | Transição de modos de planejamento (`plan_enter` e `plan_exit`), ativando o perfil de agente somente leitura. |
-| `webfetch` / `websearch` | `src/tool/webfetch.ts`, `websearch.ts` | Scraping HTTP seguro de páginas web e integração de busca externa. |
-| `code-mode` (`execute`) | `src/tool/code-mode.ts` | Interpretador JavaScript/TypeScript confinado (`@opencode-ai/codemode`) para orquestrar e encadear múltiplas ferramentas MCP em um único script local, sob limites estritos de tempo (`timeoutMs`), quantidade de chamadas (`maxToolCalls`) e bytes de saída (`maxOutputBytes`). |
+| `read` | `src/tool/read.ts` | File reading with offset pagination and strict line limits for memory protection. |
+| `write` | `src/tool/write.ts` | Atomic file creation and writing to disk, creating intermediate directories automatically. |
+| `edit` | `src/tool/edit.ts` | Exact replacement of contiguous text blocks in source code, guaranteeing edit target uniqueness. |
+| `apply_patch` | `src/tool/apply_patch.ts` | Application of unified diffs to the working repository via Git. |
+| `shell` | `src/tool/shell.ts` | Asynchronous command execution in the operating system, with PTY subprocess support, continuous buffer capture, and POSIX signal propagation. |
+| `glob` / `grep` | `src/tool/glob.ts`, `grep.ts` | Structured file discovery and text searching across the project, automatically adhering to `.gitignore` rules. |
+| `lsp` | `src/tool/lsp.ts` | Integrated Language Server Protocol client querying symbol definitions, references, and diagnostics in real time. |
+| `task` | `src/tool/task.ts` | Concurrent subagent orchestrator in foreground (blocking) or background (asynchronous) mode. |
+| `skill` | `src/tool/skill.ts` | Dynamic discovery and injection of custom skill bodies stored in the project or user configuration. |
+| `question` | `src/tool/question.ts` | Synchronous interactive question forms with predefined options or free-form inputs. |
+| `plan` | `src/tool/plan.ts` | Planning mode transitions (`plan_enter` and `plan_exit`), enabling the read-only agent profile. |
+| `webfetch` / `websearch` | `src/tool/webfetch.ts`, `websearch.ts` | Secure HTTP web scraping and external search integration. |
+| `code-mode` (`execute`) | `src/tool/code-mode.ts` | Sandboxed JavaScript/TypeScript interpreter (`@opencode-ai/codemode`) to orchestrate and chain multiple MCP tools in a single local script under strict time (`timeoutMs`), call count (`maxToolCalls`), and output byte (`maxOutputBytes`) limits. |
 
-### B. Bounding de Saída e Managed Tool Output Files (`truncate.ts`)
+### B. Output Bounding and Managed Tool Output Files (`truncate.ts`)
 
-Para garantir que a saída de comandos de terminal ou leituras de grandes arquivos não esgote a janela de contexto do LLM:
+To ensure terminal command outputs or large file reads do not exhaust the LLM's context window:
 
-1. **Limites Padrão de Bounding**:
-   - Limite de linhas: `MAX_LINES = 2000`.
-   - Limite de bytes: `MAX_BYTES = 50 * 1024` (50 KB UTF-8).
-2. **Estratégia de Truncamento Unilateral**:
-   - Caso o texto da ferramenta ultrapasse qualquer um dos dois limites, o `Truncate.Service` intercepta o resultado.
-   - Aplica corte estritamente unilateral conforme a direção configurada (`direction: "head" | "tail"`, padrão `"head"`).
-   - Se for `"head"`, preserva as primeiras linhas até o limite e descarta o restante, anexando: `\n\n...<removed> <bytes|lines> truncated...\n\n<hint>`.
-3. **Delegação Inteligente ao Subagente Explore**:
-   - O truncamento injeta no prompt uma diretriz contextual explícita:
-     - Se o agente possui a ferramenta `task`, orienta a despachar o subagente `explore` para consultar o arquivo gerenciado usando `grep` e `read` paginado com offset/limit, advertindo: *"Do NOT read the full file yourself - delegate to save context."*.
-     - Caso contrário, instrui o agente principal a usar `grep` ou `read` com offset/limit.
-4. **Persistência em Arquivo Gerenciado (`Managed Tool Output File`)**:
-   - O conteúdo textual completo e íntegro descartado é gravado em disco no diretório temporário gerenciado (`TRUNCATION_DIR`), sob o nome único `tool_<id>`.
-   - Arquivos temporários possuem política de limpeza periódica com expiração após 7 dias (`RETENTION = Duration.days(7)`).
+1. **Standard Bounding Limits**:
+   - Line limit: `MAX_LINES = 2000`.
+   - Byte limit: `MAX_BYTES = 50 * 1024` (50 KB UTF-8).
+2. **Unilateral Truncation Strategy**:
+   - If tool text exceeds either limit, `Truncate.Service` intercepts the result.
+   - Applies strict unilateral truncation per configured direction (`direction: "head" | "tail"`, default `"head"`).
+   - If `"head"`, preserves initial lines up to the limit and discards the remainder, appending: `\n\n...<removed> <bytes|lines> truncated...\n\n<hint>`.
+3. **Intelligent Delegation to Explore Subagent**:
+   - Truncation injects an explicit contextual directive into the prompt:
+     - If the agent has the `task` tool, directs dispatch of the `explore` subagent to query the managed file using `grep` and paginated `read` with offset/limit, warning: *"Do NOT read the full file yourself - delegate to save context."*.
+     - Otherwise, instructs the primary agent to use `grep` or `read` with offset/limit.
+4. **Managed Tool Output File Persistence**:
+   - The full, uncompressed discarded text content is written to disk in the managed temporary directory (`TRUNCATION_DIR`) under the unique name `tool_<id>`.
+   - Temporary files follow a periodic cleanup policy expiring after 7 days (`RETENTION = Duration.days(7)`).
 
-### C. Subagentes Concorrentes (`task.ts`)
+### C. Concurrent Subagents (`task.ts`)
 
-A ferramenta `task` fornece execução multiagente robusta:
-1. Cria uma sessão filha no banco SQLite vinculada através do campo `parent_id`.
-2. **Modo Foreground (Padrão)**: A execução do agente pai é suspensa até que a sessão filha conclua todos os seus turnos. O resultado consolidado é encapsulado em tags XML `<task id="..." state="completed"><task_result>...</task_result></task>`.
-3. **Modo Background (`background: true`)**: A sessão filha é despachada para o `BackgroundJob.Service` e executa de forma assíncrona. O agente pai é notificado automaticamente quando o subagente terminar suas operações.
-4. **Herança de Políticas**: O subagente herda um conjunto restritivo de permissões derivado do agente pai através de `deriveSubagentSessionPermission(...)`.
+The `task` tool provides robust multi-agent execution:
+1. Creates a child session in the SQLite database linked via the `parent_id` field.
+2. **Foreground Mode (Default)**: Parent agent execution is suspended until the child session completes all its turns. Consolidated output is wrapped in XML tags: `<task id="..." state="completed"><task_result>...</task_result></task>`.
+3. **Background Mode (`background: true`)**: Child session is dispatched to `BackgroundJob.Service` and executes asynchronously. The parent agent is notified automatically upon completion.
+4. **Policy Inheritance**: The subagent inherits a restrictive set of permissions derived from the parent agent via `deriveSubagentSessionPermission(...)`.
 
 ---
 
-## 5. Sistema de Snapshots do Repositório e Reversão (Undo / Redo)
+## 5. Repository Snapshot System and Rollback (Undo / Redo)
 
-O OpenCode fornece um mecanismo nativo de reversão de código sem depender de commits destrutivos no repositório de trabalho do usuário (`packages/opencode/src/snapshot/index.ts` e `packages/opencode/src/session/revert.ts`).
+OpenCode provides a native code rollback mechanism without relying on destructive commits in the user's workspace (`packages/opencode/src/snapshot/index.ts` and `packages/opencode/src/session/revert.ts`).
 
-### A. O Repositório Git Sombra (Shadow Git Directory)
-- Para cada projeto e worktree, o OpenCode cria um repositório Git isolado em:
+### A. Shadow Git Directory
+- For each project and worktree, OpenCode creates an isolated Git repository in:
   `~/.local/share/opencode/snapshot/<project_id>/<worktree_hash>`
-- **Git Alternates (Zero Duplicação de Objetos)**:
-  - O repositório sombra grava `objects/info/alternates` apontando para o `.git/objects` do repositório original. Isso permite referenciar blobs existentes sem duplicar armazenamento em disco.
-- **Git Plumbing Puro (Zero Commits)**:
-  - Não são gerados commits nem movidas referências de branches (`HEAD`, `refs/heads/*`).
-  - A cada início de passo (`step-start`), o estado é capturado com `snap.track()`, que executa `git write-tree` para obter o hash SHA-1 da árvore de diretórios.
-  - Para calcular diffs do turno (`snap.patch()`), executa `git diff --cached --no-ext-diff <hash> -- .`.
-- **Filtro de Arquivos Volumosos**:
-  - Arquivos superiores a 2 MB (`limit = 2 * 1024 * 1024`) são automaticamente ignorados e excluídos do snapshot para evitar overhead de I/O.
+- **Git Alternates (Zero Object Duplication)**:
+  - The shadow repository writes `objects/info/alternates` pointing to `.git/objects` of the original repository, referencing existing blobs without duplicating disk storage.
+- **Pure Git Plumbing (Zero Commits)**:
+  - No commits are created and no branch references are moved (`HEAD`, `refs/heads/*`).
+  - At each step start (`step-start`), state is captured via `snap.track()`, executing `git write-tree` to obtain the SHA-1 tree hash.
+  - To compute turn diffs (`snap.patch()`), executes `git diff --cached --no-ext-diff <hash> -- .`.
+- **Large File Filtering**:
+  - Files larger than 2 MB (`limit = 2 * 1024 * 1024`) are automatically ignored and excluded from snapshots to avoid I/O overhead.
 
-### B. Mecânica de Reversão (`SessionRevert`)
-- **Operação de Reversão (`revert`)**:
-  1. O usuário ou agente solicita o rollback informando o `sessionID` e o `messageID` (ou `partID`) alvo.
-  2. O `SessionRevert` verifica que a sessão não está em execução (`assertNotBusy`).
-  3. Recupera o snapshot registrado e executa restauração atômica via Git Plumbing:
-     `git read-tree <snapshot>` seguido de `git checkout-index -a -f`.
-  4. O estado dos arquivos no disco físico é restaurado exatamente ao ponto anterior à alteração.
-  5. Um registro de reversão é salvo na sessão com os diffs computados e o evento `Session.Event.Diff` é emitido.
-- **Operação de Desfazer Reversão (`unrevert`)**:
-  - Restaura o snapshot gravado no momento em que a reversão foi ativada, desfazendo o rollback e restabelecendo o código mais recente.
+### B. Rollback Mechanics (`SessionRevert`)
+- **Rollback Operation (`revert`)**:
+  1. User or agent requests rollback specifying target `sessionID` and `messageID` (or `partID`).
+  2. `SessionRevert` verifies that the session is idle (`assertNotBusy`).
+  3. Retrieves the recorded snapshot and executes atomic restoration via Git Plumbing:
+     `git read-tree <snapshot>` followed by `git checkout-index -a -f`.
+  4. File state on physical disk is restored exactly to the pre-change state.
+  5. A revert record is persisted to the session with computed diffs and `Session.Event.Diff` is emitted.
+- **Undo Rollback Operation (`unrevert`)**:
+  - Restores the snapshot captured at the moment rollback was triggered, undoing the rollback and reinstating the latest code.
 
 ---
 
-## 6. Persistência Relacional, CQRS-lite e Compactação (SQLite + Drizzle ORM)
+## 6. Relational Persistence, CQRS-lite, and Compaction (SQLite + Drizzle ORM)
 
-O OpenCode utiliza um banco relacional **SQLite** com WAL gerenciado via **Drizzle ORM** (`@opencode-ai/effect-drizzle-sqlite`) como única fonte de verdade.
+OpenCode utilizes a relational **SQLite** database with WAL managed via **Drizzle ORM** (`@opencode-ai/effect-drizzle-sqlite`) as its single source of truth.
 
-### A. Estrutura do Esquema Relacional e Projeções
+### A. Relational Schema Structure and Projections
 
-```
+```text
 +--------------------------------------------------------------------------+
-| ESQUEMA DE PERSISTÊNCIA RELACIONAL (SQLite & CQRS-lite)                  |
+| RELATIONAL PERSISTENCE SCHEMA (SQLite & CQRS-lite)                       |
 |                                                                          |
 |  +------------------+         +---------------------+                    |
 |  |     project      |-------->|  project_directory  |                    |
@@ -233,134 +233,130 @@ O OpenCode utiliza um banco relacional **SQLite** com WAL gerenciado via **Drizz
 +--------------------------------------------------------------------------+
 ```
 
-1. **Modelo Duplo (CQRS-lite)**:
-   - **Histórico V1 (`message` e `part`)**: Tabela relacional clássica onde cada registro em `part` referencia estritamente `message_id` com deleção em cascata.
-   - **Histórico V2 (`session_message`)**: Tabela otimizada onde a mensagem completa é armazenada como documento JSON estruturado na coluna `data`, indexada por `(session_id, seq)` e `(session_id, type, seq)`. Não há dependência de chave estrangeira com a tabela `part`.
-2. **Motor de Projeção (`projector.ts`)**:
-   - Conforme eventos ocorrem na sessão, o serviço `SessionProjector` consome o fluxo e atualiza as tabelas de projeção (`session_message`, `session`).
-   - Consultas de histórico, reversão e renderização (TUI e REST) operam diretamente como `SELECT` indexados nas tabelas de projeção, eliminando o custo de reconstruir agregadores do zero via replay.
+1. **Dual Model (CQRS-lite)**:
+   - **History V1 (`message` and `part`)**: Classic relational table where each `part` record references `message_id` with cascading deletes.
+   - **History V2 (`session_message`)**: Optimized table where the entire message is stored as a structured JSON document in the `data` column, indexed by `(session_id, seq)` and `(session_id, type, seq)`. No foreign key relationship to the `part` table.
+   - **Projection Engine (`projector.ts`)**: As session events occur, `SessionProjector` consumes the stream and updates projection tables (`session_message`, `session`). History, rollback, and rendering queries (TUI and REST) execute directly as indexed `SELECT` statements on projected tables, bypassing costly aggregate event replays.
+2. **Strict Event Sourcing and Transport Resilience**:
+   - `packages/core/src/event.ts` implements canonical Event Sourcing.
+   - **`event_sequence` Table**: Tracks the latest atomic sequence pointer (`seq: number`) for each aggregate (`aggregate_id`).
+   - **`event` Table**: Persists the immutable event history (`id`, `aggregate_id`, `seq`, `type`, `data`).
+   - **Gapless SSE Replay**: The public `sessions.events({ sessionID, after })` endpoint accepts an `after` cursor. Upon reconnecting after network interruption, the client provides its last processed sequence number (`after = 42`). The backend executes `readAggregate` via `WHERE aggregate_id = :sessionID AND seq > :after ORDER BY seq ASC`, immediately replaying all missed events.
 
-### B. Event Sourcing Estrito e Resiliência de Transporte
+### B. Two-Stage History Compaction (`compaction.ts`)
 
-O subsistema de eventos em `packages/core/src/event.ts` implementa Event Sourcing canônico:
-1. **Tabela `event_sequence`**: Mantém o ponteiro sequencial atômico mais recente (`seq: number`) para cada agregador (`aggregate_id`).
-2. **Tabela `event`**: Grava o histórico imutável de eventos (`id`, `aggregate_id`, `seq`, `type`, `data`).
-3. **Garantia de Entrega sem Perdas (Gapless SSE Replay)**:
-   - O endpoint público `sessions.events({ sessionID, after })` aceita o parâmetro de cursor `after`.
-   - Ao reconectar após uma queda de conexão de rede, o cliente informa o último número sequencial processado (`after = 42`).
-   - O backend executa `readAggregate` consultando `WHERE aggregate_id = :sessionID AND seq > :after ORDER BY seq ASC`, transmitindo imediatamente todos os eventos que o cliente perdeu no período de desconexão.
+OpenCode mitigates context saturation through a progressive two-stage strategy:
 
-### C. Compactação de Histórico em Dois Níveis (`compaction.ts`)
-
-O OpenCode resolve a saturação de contexto através de uma estratégia progressiva em dois estágios:
-
-1. **Estágio 1: Pruning Cirúrgico de Ferramentas Antigas**:
-   - Antes de invocar o LLM de sumarização, o motor percorre o histórico identificando chamadas de ferramentas concluídas fora do orçamento recente (`preserveRecentBudget`).
-   - Registra o timestamp `part.state.time.compacted = Date.now()` e substitui o payload bruto da ferramenta pela string constante:
+1. **Stage 1: Surgical Pruning of Historical Tools**:
+   - Before invoking the summarization LLM, the engine traverses history identifying completed tool calls outside the recent budget (`preserveRecentBudget`).
+   - Marks timestamp `part.state.time.compacted = Date.now()` and replaces the raw tool payload with the constant string:
      `"[Old tool result content cleared]"`
-   - Esta limpeza prévia reduz em até 70% os tokens consumidos sem perder a rastreabilidade estrutural dos parâmetros invocados.
-2. **Estágio 2: Sumarização Estruturada via LLM**:
-   - Aciona o modelo de compactação (pequeno e rápido) utilizando prompt instruído para resumir objetivos alcançados, arquivos tocados e próximos passos.
-   - O plugin hook `"experimental.session.compacting"` permite injetar contexto de domínio ou substituir o prompt padrão.
-   - Ao concluir, gera uma nova mensagem de continuação sintética durável e avança a linha de base de contexto (`SessionContextEpoch`).
+   - This preliminary pruning eliminates up to 70% of consumed tokens without losing structural visibility of invoked parameters.
+2. **Stage 2: Structured Summarization via LLM**:
+   - Invokes a lightweight compaction model using an instruction prompt to summarize completed objectives, touched files, and next steps.
+   - The plugin hook `"experimental.session.compacting"` allows injecting domain-specific context or overriding the default prompt.
+   - Upon completion, generates a new durable synthetic continuation message and advances the context baseline (`SessionContextEpoch`).
 
 ---
 
-## 7. Gerenciamento de Contexto e Linha de Base (`CONTEXT.md` / `context-epoch.ts`)
+## 7. Context Management and Baseline (`CONTEXT.md` / `context-epoch.ts`)
 
-O módulo `SessionContextEpoch` implementa as regras formais descritas em `CONTEXT.md` para proteger o cache de prompt e garantir previsibilidade nos turnos do modelo.
+The `SessionContextEpoch` module implements formal rules described in `CONTEXT.md` to protect prompt caching and guarantee predictability across model turns.
 
-### A. Invariantes de Linha de Base de Contexto
-1. **Verificação Preliminar (`SessionContextEpoch.prepare`)**:
-   - O estado atual das fontes de contexto observáveis é avaliado contra o `Context Snapshot` armazenado no banco SQLite.
-2. **Três Caminhos de Resolução**:
-   - `Unchanged`: Nenhuma fonte de contexto foi modificada. A linha de base durável (`stored.baseline`) e o número de sequência (`stored.baseline_seq`) são reaproveitados verbatim sem invalidar o cache do provedor.
-   - `ContextUpdated`: Uma ou mais fontes sofreram alteração durante a sessão. O evento `SessionEvent.ContextUpdated` é publicado contendo o texto da alteração, inserindo uma mensagem de sistema intermediária durável (**`Mid-Conversation System Message`**) no histórico e avançando o snapshot no banco atomicamente.
-   - `ReplacementReady`: Uma compactação de sessão ocorreu ou a sessão foi movida para outro diretório. A época anterior é encerrada, uma nova linha de base completa é gravada e uma nova **`Context Epoch`** é inaugurada.
+### A. Context Baseline Invariants
+1. **Preliminary Verification (`SessionContextEpoch.prepare`)**:
+   - The current state of observable context sources is evaluated against the `Context Snapshot` stored in SQLite.
+2. **Three Resolution Paths**:
+   - `Unchanged`: No context source was modified. The durable baseline (`stored.baseline`) and sequence number (`stored.baseline_seq`) are reused verbatim without invalidating provider cache.
+   - `ContextUpdated`: One or more sources changed during the session. `SessionEvent.ContextUpdated` is published with the delta text, inserting a durable **`Mid-Conversation System Message`** into history and advancing the snapshot atomically.
+   - `ReplacementReady`: A session compaction occurred or the session moved to a different directory. The previous epoch terminates, a complete new baseline is persisted, and a new **`Context Epoch`** begins.
 
-### B. Ciclo de Vida de Entrada: Admissão vs Promoção (`input.ts`)
-- **`SessionInput.admit`**: Quando o usuário envia um comando ou texto, a entrada é registrada na tabela `session_input` como um **Admitted Prompt** com `admitted_seq`. Ela ainda não faz parte do histórico visível do modelo de linguagem.
-- **`SessionInput.projectPrompted`**: Apenas na fronteira segura de turno (**`Safe Provider-Turn Boundary`**), imediatamente antes da invocação do modelo, o prompt pendente é promovido atomicamente (**`Prompt Promotion`**) para a tabela `session_message` com seu `promoted_seq`, tornando-se visível no histórico do turno.
+### B. Input Lifecycle: Admission vs Promotion (`input.ts`)
+- **`SessionInput.admit`**: When a user submits a prompt, the input is recorded in the `session_input` table as an **Admitted Prompt** with `admitted_seq`. It is not yet part of the model's visible history.
+- **`SessionInput.projectPrompted`**: Strictly at the **`Safe Provider-Turn Boundary`**, immediately prior to model invocation, the pending prompt is promoted atomically (**`Prompt Promotion`**) to the `session_message` table with its `promoted_seq`, becoming visible in turn history.
 
 ---
 
-## 8. Abstração de Provedores de LLM e Cache de Prompt
+## 8. LLM Provider Abstraction and Prompt Caching
 
-A camada de integração de modelos reside em `packages/llm/` e utiliza o catálogo em `packages/core/src/catalog.ts`.
+The model integration layer resides in `packages/llm/` and utilizes the catalog in `packages/core/src/catalog.ts`.
 
-### A. Normalização de Requisições e Telemetria
-- **`LLMRequest` e `LLMResponse`**: Classes canônicas que unificam o formato de mensagens, parâmetros de amostragem (`temperature`, `topP`), definições de ferramentas e limites de tokens para múltiplos provedores (Anthropic, OpenAI, Google Gemini/Vertex, AWS Bedrock, Groq, Mistral, OpenRouter).
-- **Telemetria de Uso (`Usage`)**: Captura e normaliza o consumo detalhado:
-  - `tokens.input`: Tokens de entrada padrão.
-  - `tokens.output`: Tokens gerados pelo assistente.
-  - `tokens.reasoning`: Tokens dedicados ao raciocínio interno (*thinking tokens*).
-  - `tokens.cache.read`: Tokens recuperados de cache com desconto de custo.
-  - `tokens.cache.write`: Tokens gravados no cache de prefixo do provedor.
+### A. Request Normalization and Telemetry
+- **`LLMRequest` and `LLMResponse`**: Canonical classes unifying message formats, sampling parameters (`temperature`, `topP`), tool definitions, and token limits across multiple providers (Anthropic, OpenAI, Google Gemini/Vertex, AWS Bedrock, Groq, Mistral, OpenRouter).
+- **Usage Telemetry (`Usage`)**: Captures and normalizes detailed consumption:
+  - `tokens.input`: Standard input tokens.
+  - `tokens.output`: Assistant-generated tokens.
+  - `tokens.reasoning`: Tokens dedicated to internal reasoning (*thinking tokens*).
+  - `tokens.cache.read`: Tokens retrieved from cache with discounted pricing.
+  - `tokens.cache.write`: Tokens written to the provider's prefix cache.
 
-### B. Política de Cache de Prompt (`cache-policy.ts`)
-Para minimizar custos financeiros e latência em conversas longas, o OpenCode aplica a política de cache automática (`CachePolicyObject`):
+### B. Prompt Cache Policy (`cache-policy.ts`)
+To minimize costs and latency across extended conversations, OpenCode applies the automatic cache policy (`CachePolicyObject`):
 
 ```typescript
 const AUTO: CachePolicyObject = {
-  tools: true,                     // Ponto de quebra na última definição de ferramenta
-  system: true,                    // Ponto de quebra no final das instruções de sistema
-  messages: "latest-user-message", // Ponto de quebra na última mensagem de usuário
+  tools: true,
+  system: true,
+  messages: "latest-user-message",
 }
 ```
 
-- **Provedores com Cache Implícito**: Provedores como OpenAI e Google Gemini realizam correspondência de prefixo automaticamente; o OpenCode preserva a ordem exata de prefixo sem emitir marcadores sintéticos.
-- **Provedores com Marcadores Inline**: Para Anthropic (`anthropic-messages`) e AWS Bedrock (`bedrock-converse`), o módulo injeta explicitamente o cabeçalho efêmero `CacheHint({ type: "ephemeral" })` nos três limites estratégicos definidos na política `AUTO`.
+- `tools: true`: Cache breakpoint at the last tool definition.
+- `system: true`: Cache breakpoint at the end of system instructions.
+- `messages: "latest-user-message"`: Cache breakpoint at the latest user message.
+- **Providers with Implicit Caching**: Providers such as OpenAI and Google Gemini perform prefix matching automatically; OpenCode preserves the exact prefix ordering without injecting synthetic markers.
+- **Providers with Inline Markers**: For Anthropic (`anthropic-messages`) and AWS Bedrock (`bedrock-converse`), the module explicitly injects the ephemeral header `CacheHint({ type: "ephemeral" })` at the three strategic boundaries defined in the `AUTO` policy.
 
-### C. Máquina de Retentativas de Streaming e Resiliência a Overflow (`retry.ts`)
-O processador de streaming (`SessionProcessor` e `SessionRetry`) implementa uma máquina de estados robusta para tolerância a falhas transitórias em requisições de LLM:
-1. **Política de Backoff Exponencial com Jitter**:
-   - `RETRY_INITIAL_DELAY = 2000` ms (2 segundos).
+### C. Streaming Retry Machine and Overflow Resilience (`retry.ts`)
+The streaming processor (`SessionProcessor` and `SessionRetry`) implements a robust state machine for transient LLM failure tolerance:
+1. **Exponential Backoff with Jitter**:
+   - `RETRY_INITIAL_DELAY = 2000` ms (2 seconds).
    - `RETRY_BACKOFF_FACTOR = 2`.
-   - `RETRY_JITTER_FACTOR = 0.25` (jitter estocástico de 25% para prevenir tempestades de requisições sincronizadas).
-   - `RETRY_MAX_RETRIES = 5` (máximo de 5 tentativas).
-2. **Respeito a Cabeçalhos Upstream**:
-   - Analisa `retry-after-ms` e `retry-after` (em segundos ou timestamp HTTP), respeitando a janela estrita do provedor antes de tentar novamente.
-3. **Conversão de ContextOverflow em Auto-Compactação**:
-   - Erros de saturação de contexto (`SessionV1.ContextOverflowError`) **não são retentados** via backoff.
-   - O processador intercepta o erro e ativa imediatamente `ctx.needsCompaction = true`, engatilhando a máquina de compactação automática da sessão sem falhar o turno do usuário.
+   - `RETRY_JITTER_FACTOR = 0.25` (25% stochastic jitter to prevent synchronized request storms).
+   - `RETRY_MAX_RETRIES = 5` (maximum of 5 retries).
+2. **Upstream Header Compliance**:
+   - Parses `retry-after-ms` and `retry-after` (in seconds or HTTP timestamp), respecting the provider's window before retrying.
+3. **ContextOverflow Conversion to Auto-Compaction**:
+   - Context saturation errors (`SessionV1.ContextOverflowError`) are **not retried** via backoff.
+   - The processor intercepts the error and immediately sets `ctx.needsCompaction = true`, triggering automatic session compaction without failing the user's turn.
 
 ---
 
-## 9. Subprocessos, PTY e Protocolo MCP
+## 9. Subprocesses, PTY, and MCP Protocol
 
-### A. Subprocessos e PTY (Pseudo-Terminais Interativos)
-O subsistema `Pty` (`packages/core/src/pty.ts`) gerencia processos interativos em background:
-1. **Multiplexação de Terminais**: Utiliza `@lydell/node-pty` encapsulado em serviços Effect para criar processos com pseudo-terminais reais associados a um `PtyID`.
-2. **Buffer Rotativo em Memória**: Mantém um buffer circular de até 2 MB (`BUFFER_LIMIT = 1024 * 1024 * 2`) por terminal ativo.
-3. **Anexação por Cursor Absoluto (`AttachInput`)**:
-   - Suporta anexação dinâmica através de chamadas WebSocket ou IPC.
-   - Permite que novos observadores recebam a reprodução histórica desde um cursor específico (`cursor`), ativando em seguida o stream síncrono de chunks ao vivo via `onData(chunk)`.
-4. **Política de Retenção de Terminais Encerrados**:
-   - Terminais finalizados permanecem acessíveis para consulta de status, código de saída e buffers até o limite de 25 instâncias (`EXITED_LIMIT = 25`), evitando vazamentos de memória por processos zumbis abandonados.
-5. **Segurança contra Hijacking de Terminal**:
-   - Abertura de WebSocket para o terminal exige obtenção prévia de ticket temporário (`POST /api/pty/:ptyID/connect-token`) e inclusão do token na URL (`?ticket=...`), além do cabeçalho `x-opencode-ticket`.
+### A. Subprocesses and PTY (Interactive Pseudo-Terminals)
+The `Pty` subsystem (`packages/core/src/pty.ts`) manages interactive background processes:
+1. **Terminal Multiplexing**: Wraps `@lydell/node-pty` in Effect services to create processes with real pseudo-terminals associated with a `PtyID`.
+2. **In-Memory Rotating Buffer**: Maintains a circular buffer of up to 2 MB (`BUFFER_LIMIT = 1024 * 1024 * 2`) per active terminal.
+3. **Absolute Cursor Attachment (`AttachInput`)**:
+   - Supports dynamic attachment via WebSocket or IPC calls.
+   - Allows new observers to receive historical playback starting from a specific cursor (`cursor`), subsequently enabling the synchronous live chunk stream via `onData(chunk)`.
+4. **Exited Terminal Retention Policy**:
+   - Completed terminals remain accessible for status, exit code, and buffer queries up to a limit of 25 instances (`EXITED_LIMIT = 25`), avoiding memory leaks from abandoned zombie processes.
+5. **Anti-Hijacking Security**:
+   - Opening a WebSocket connection to the terminal requires prior generation of a temporary ticket (`POST /api/pty/:ptyID/connect-token`) and inclusion of the token in the URL (`?ticket=...`), alongside the `x-opencode-ticket` header.
 
-### B. Arquitetura Multi-Transporte de MCP (`packages/opencode/src/mcp`)
-O OpenCode conecta ferramentas externas através da biblioteca oficial `@modelcontextprotocol/sdk`:
-1. **Clientes Multi-Transporte**:
-   - `StdioClientTransport`: Executa executáveis MCP locais via pipe `stdin`/`stdout`.
-   - `SSEClientTransport`: Conexão com servidores MCP remotos via Server-Sent Events.
-   - `StreamableHTTPClientTransport`: Transporte HTTP bidirecional com suporte a streaming contínuo.
-2. **Servidor Embutido de Autenticação OAuth (`McpOAuthCallback`)**:
-   - Servidor HTTP dedicado na rota `/mcp/oauth/callback` que escuta em porta dedicada para gerenciar trocas de token OAuth de ferramentas MCP terceiras.
+### B. Multi-Transport MCP Architecture (`packages/opencode/src/mcp`)
+OpenCode connects external tools via the official `@modelcontextprotocol/sdk`:
+1. **Multi-Transport Clients**:
+   - `StdioClientTransport`: Runs local MCP executables via `stdin`/`stdout` pipes.
+   - `SSEClientTransport`: Connects to remote MCP servers via Server-Sent Events.
+   - `StreamableHTTPClientTransport`: Low-latency bidirectional HTTP streaming transport.
+2. **Embedded OAuth Callback Server (`McpOAuthCallback`)**:
+   - Dedicated HTTP server on route `/mcp/oauth/callback` listening on a designated port to handle OAuth token exchanges for third-party MCP tools.
 
 ---
 
-## 10. Lições e Diretrizes para o Frontal em Rust
+## 10. Lessons and Architectural Guidelines for Frontal in Rust
 
-A engenharia reversa do backend do OpenCode fornece decisões arquiteturais maduras a serem aproveitadas no projeto `frontal`:
+Reverse engineering the OpenCode backend yields mature architectural decisions to inform the `frontal` project:
 
-| Subsistema do OpenCode | Implementação no OpenCode | Equivalente Recomendado para o Frontal (Rust) |
+| OpenCode Subsystem | OpenCode Implementation | Recommended Equivalent for Frontal (Rust) |
 | :--- | :--- | :--- |
-| **Orquestração Assíncrona** | Effect-TS (`Effect`, `Fiber`, `Scope`) | Tokio Runtime (`tokio::task`, `tokio::select!`, `CancellationToken`) |
-| **Banco de Dados** | SQLite WAL via Drizzle ORM (CQRS-lite) | SQLite WAL via `rusqlite` com transações imediatas |
-| **Streaming e Eventos** | SSE com sequenciamento `seq` | Broadcast channels (`tokio::sync::broadcast`) e NDJSON pipes |
-| **Isolamento de Snapshots** | Shadow Git dir com Git Alternates e Plumbing | Rejeitado para o Frontal: o motor subjacente (`agy`) gerencia modificações de disco; diffs do harness são extraídos diretamente dos eventos NDJSON de ferramentas (`write_to_file`, `replace_file_content`) ou via `git status`/`git diff` sob demanda no workspace. |
-| **Bounding de Ferramentas** | Truncamento unilateral + dump em disco de 50 KB | Bounding em streaming via buffer circular + gravação tempfile |
-| **Doom Loop Protection** | Limiar de 3 chamadas idênticas consecutivas | Análise de janela deslizante no histórico recente de tool calls |
-| **Subprocessos de Terminal** | Node-PTY com buffer de 2 MB | Pipes assíncronos (`tokio::process`) com `LinesCodec` de 16 MB (`portable-pty` reservado como extensão futura para emulador de terminal). |
+| **Async Orchestration** | Effect-TS (`Effect`, `Fiber`, `Scope`) | Tokio Runtime (`tokio::task`, `tokio::select!`, `CancellationToken`) |
+| **Database** | SQLite WAL via Drizzle ORM (CQRS-lite) | SQLite WAL via `rusqlite` with immediate transactions |
+| **Streaming & Events** | SSE with `seq` sequencing | Broadcast channels (`tokio::sync::broadcast`) and NDJSON pipes |
+| **Snapshot Isolation** | Shadow Git dir with Git Alternates and Plumbing | Rejected for Frontal: the underlying engine (`agy`) manages disk modifications; harness diffs are extracted directly from tool NDJSON events (`write_to_file`, `replace_file_content`) or via `git status`/`git diff` on demand in the workspace. |
+| **Tool Bounding** | Unilateral truncation + 50 KB disk dump | Streaming bounding via circular buffer + tempfile recording |
+| **Doom Loop Protection** | 3 identical consecutive calls threshold | Sliding window analysis on recent tool call history |
+| **Terminal Subprocesses** | Node-PTY with 2 MB buffer | Async pipes (`tokio::process`) with 16 MB `LinesCodec` (`portable-pty` reserved as future extension for terminal emulator). |

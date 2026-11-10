@@ -323,21 +323,21 @@ Modals in `agy` are not rendered as free-floating window managers; they operate 
 
 ### 6.1 The 10-Flag `UIPhase` Bitmask
 
-The CLI lifecycle state is governed by a 16-bit bitmask defined in `store/uiphase.go` and verified in `store.UIPhase.String`:
+The CLI lifecycle state is governed by a 16-bit bitmask defined in `store/uiphase.go` and verified in `store.UIPhase.String` (values ranging from `0x0001` through `0x0200`):
 
 ```go
 const (
     UIPhaseIdle               UIPhase = 0
-    UIPhaseMouseSelection     UIPhase = 1 << 0  // 0x0001
-    UIPhaseEscToInterrupt     UIPhase = 1 << 1  // 0x0002
-    UIPhaseEscToCancel        UIPhase = 1 << 2  // 0x0004
-    UIPhasePendingInputs      UIPhase = 1 << 3  // 0x0008
-    UIPhaseReviewAvailable    UIPhase = 1 << 4  // 0x0010
-    UIPhaseExitPressed        UIPhase = 1 << 5  // 0x0020
-    UIPhaseBackgroundCommand  UIPhase = 1 << 6  // 0x0040
-    UIPhaseShellMode          UIPhase = 1 << 7  // 0x0080
-    UIPhaseSearchMode         UIPhase = 1 << 8  // 0x0100
-    UIPhaseShortcutHint       UIPhase = 1 << 9  // 0x0200
+    UIPhaseMouseSelection     UIPhase = 1 << 0
+    UIPhaseEscToInterrupt     UIPhase = 1 << 1
+    UIPhaseEscToCancel        UIPhase = 1 << 2
+    UIPhasePendingInputs      UIPhase = 1 << 3
+    UIPhaseReviewAvailable    UIPhase = 1 << 4
+    UIPhaseExitPressed        UIPhase = 1 << 5
+    UIPhaseBackgroundCommand  UIPhase = 1 << 6
+    UIPhaseShellMode          UIPhase = 1 << 7
+    UIPhaseSearchMode         UIPhase = 1 << 8
+    UIPhaseShortcutHint       UIPhase = 1 << 9
 )
 ```
 
@@ -368,14 +368,12 @@ When a modal opens, `RootModel.handleActiveModelTransition` assigns the modal in
 When `RootModel.Update` receives a `tea.KeyMsg`:
 ```go
 if r.activeModel != nil {
-    // 1. Modal takes priority over key event
     newModel, cmd := r.activeModel.Update(msg)
     r.activeModel = newModel
     return r, cmd
 }
-// 2. Fall back to conversation & prompt routing
 ```
 All key events are routed exclusively to `activeModel` until the modal emits a dismissal command (`attemptDismiss`, `ExitCmd`, or `Esc`), at which point `r.activeModel` is cleared to `nil` and focus reverts smoothly to `PromptModel` or `ConversationModel`.
 
 ---
-*Dossiê técnico gerado com base em engenharia reversa estrita dos símbolos e rotinas ELF de `/home/julio_regino/.local/bin/agy`.*
+*Technical dossier generated based on strict reverse engineering of ELF symbols and routines from `/home/julio_regino/.local/bin/agy`.*

@@ -1,16 +1,16 @@
-# Arquitetura e Engenharia do Frontal (Harness Rust)
+# Frontal Architecture and Engineering (Rust Harness)
 
-Documento oficial de especificação técnica e arquitetura implementada do **Frontal**, a interface TUI em Rust de alta performance e desacoplada para motores compatíveis com o protocolo `stream-json`.
+Official technical specification and implemented architecture document for **Frontal**, the decoupled, high-performance Rust TUI for engines compatible with the `stream-json` protocol.
 
 ---
 
-## 1. Visão Geral e Topologia
+## 1. Overview and Topology
 
-O Frontal foi construído com base nas lições de engenharia reversa do Antigravity CLI (`agy`) e do `OpenCode`, garantindo **latência zero**, **estabilidade a 60 FPS** e **isolamento estrito de processos**.
+Frontal was built upon reverse-engineering insights from the Antigravity CLI (`agy`) and `OpenCode`, ensuring **zero latency**, **60 FPS stability**, and **strict process isolation**.
 
 ```
 +---------------------------------------------------------------------------------------+
-| FRONT-END TUI (Rust / Ratatui / Crossterm)                                            |
+| TUI FRONT-END (Rust / Ratatui / Crossterm)                                            |
 |                                                                                       |
 |   +-------------------+       +--------------------+       +----------------------+   |
 |   |  PromptEditor     |       |  RenderCache (L2)  |       |  ModalStack          |   |
@@ -25,101 +25,101 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 |                                         | tokio::sync::mpsc                           |
 |                                         v                                             |
 |   +-------------------------------------------------------------------------------+   |
-|   | SessionManager (Multiplexação de Sessões & Lifecycle de Subprocessos)         |   |
+|   | SessionManager (Session Multiplexing & Subprocess Lifecycle)                  |   |
 |   +-------------------------------------+-----------------------------------------+   |
 +-----------------------------------------|---------------------------------------------+
-                                          | Pipes POSIX (stdin / stdout / stderr)
+                                          | POSIX Pipes (stdin / stdout / stderr)
                                           v
 +---------------------------------------------------------------------------------------+
-| MOTOR BACKEND SUBJACENTE (Antigravity CLI `agy` ou Motores Compatíveis `stream-json`) |
+| UNDERLYING BACKEND ENGINE (Antigravity CLI `agy` or Compatible `stream-json` Engines) |
 +---------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 2. Camadas do Sistema
+## 2. System Layers
 
-### 2.1 Protocolo e Transporte (`protocol.rs` & `transport.rs`)
-- **Protocolo `stream-json`:** Modelagem completa e tipada com `serde` para eventos NDJSON (`init`, `step_update`, `result`, `error`).
-- **Resiliência:** Decodificação de linhas via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` prevenindo saturação de buffer ou alocações descontroladas em payloads grandes.
-- **Isolamento POSIX:**
-  - Liderança de grupo de processos com `process_group(0)`.
-  - Sinalização de morte do pai com `PR_SET_PDEATHSIG` na thread principal do Tokio com checagem anti-race `getppid()`.
-  - Despacho de interrupção limpo com `killpg(pgid, SIGINT)`.
-  - Gancho de pânico global (`std::panic::set_hook`) para restauração de terminal e encerramento em cascata de filhos.
-- **Implementações Duplas:** `SubprocessEngine` (execução real do binário nativo) e `FixtureReplayEngine` (reprodução determinística de fluxos gravados para suíte de testes).
+### 2.1 Protocol and Transport (`protocol.rs` & `transport.rs`)
+- **`stream-json` Protocol:** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`).
+- **Resilience:** Line decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, preventing buffer saturation or unbounded allocations on large payloads.
+- **POSIX Isolation:**
+  - Process group leadership with `process_group(0)`.
+  - Parent death signaling via `PR_SET_PDEATHSIG` on the Tokio main thread with an anti-race `getppid()` check.
+  - Clean interrupt dispatch via `killpg(pgid, SIGINT)`.
+  - Global panic hook (`std::panic::set_hook`) for terminal restoration and cascading termination of children.
+- **Dual Implementations:** `SubprocessEngine` (real execution of the native binary) and `FixtureReplayEngine` (deterministic replay of recorded streams for the test suite).
 
-### 2.2 Cache de Renderização em 2 Níveis e Markdown (`ui/cache/` & `ui/markdown/`)
-- **Nível 1 (Semântico / Imutável):** Mensagens finalizadas geram nós `MessageBlock` (User, Assistant, Thought, Tool, Error) com parsing incremental `pulldown-cmark` (`ui/markdown/`) e sintaxe destacada incrementalmente via `syntect` com checkpoints salvos por linha.
-- **Nível 2 (Visual / Dependente do Viewport):** Cache `CachedBlockLines` indexado por `(width, revision)`. Durante a renderização, a complexidade é $O(1)$, recalculando quebras de linha apenas sob redimensionamento ou toggle de colapso.
-- **Sticky Scroll Inteligente (`ui/viewport.rs`):** Viewport ancorado automaticamente na base durante o streaming contínuo de tokens, com desancoragem sob scroll manual do operador e reancoragem ao retornar ao final.
+### 2.2 Two-Level Render Cache and Markdown (`ui/cache/` & `ui/markdown/`)
+- **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
+- **Level 2 (Visual / Viewport-Dependent):** `CachedBlockLines` cache indexed by `(width, revision)`. During rendering, complexity is $O(1)$, recalculating line wraps only upon resizing or collapse toggling.
+- **Intelligent Sticky Scroll (`ui/viewport.rs`):** Viewport automatically anchored to the bottom during continuous token streaming, unanchoring upon operator manual scroll, and re-anchoring when returning to the bottom.
 
-### 2.3 Editor de Prompt e Extmarks (`ui/editor/`)
-- **Buffer Baseado em Rope (`ropey`):** Edição rápida sem travamentos em documentos grandes e complexidade $O(1)$ sem alocações desnecessárias.
-- **Tokens Semânticos Atômicos:** Pílulas de menção `@arquivo` e `/comando` navegadas e deletadas atomicamente sem descompasso de cursor.
-- **Pílulas de Pastes Longos:** Colagens com mais de 5 linhas são substituídas na interface visual por `[Pasted #id: ~N lines]` mantendo o conteúdo integral fora do buffer visual, reexpandido apenas no envio JSON para o motor.
-- **Persistência Concorrente (`ui/history.rs`):** SQLite embutido em modo WAL com flush determinístico para histórico de comandos.
+### 2.3 Prompt Editor and Extmarks (`ui/editor/`)
+- **Rope-Based Buffer (`ropey`):** Fast editing without freezing on large documents, providing $O(1)$ complexity without unnecessary allocations.
+- **Atomic Semantic Tokens:** `@file` mention and `/command` pills navigated and deleted atomically without cursor mismatch.
+- **Long Paste Pills:** Pastes with more than 5 lines are replaced in the visual interface with `[Pasted #id: ~N lines]`, keeping full content out of the visual buffer, re-expanded only upon sending JSON to the engine.
+- **Concurrent Persistence (`ui/history.rs`):** Embedded SQLite in WAL mode with deterministic flushing for command history.
 
-### 2.4 Multissessão e Abas (`ui/tab.rs` & `ui/app/`)
-- **Navegação Rápida:** Troca direta entre abas ativas via `Alt + 1` até `Alt + 9`.
-- **Ciclo de Vida:** Criação de novas sessões com `Ctrl + T` e encerramento com `Ctrl + W`.
-- **Isolamento de Segundo Plano:** Abas em background acumulam deltas e eventos sem processar layout visual de Nível 2, preservando o orçamento de 60 FPS do terminal. Notificações sensoriais (OSC 9 / OSC 777 / Bell) disparam sob conclusão de turnos em background.
+### 2.4 Multi-Session and Tabs (`ui/tab.rs` & `ui/app/`)
+- **Fast Navigation:** Direct switching between active tabs via `Alt + 1` to `Alt + 9`.
+- **Lifecycle:** Creation of new sessions with `Ctrl + T` and closure with `Ctrl + W`.
+- **Background Isolation:** Background tabs accumulate deltas and events without computing Level 2 visual layout, preserving the terminal 60 FPS budget. Sensory notifications (OSC 9 / OSC 777 / Bell) fire upon turn completion in the background.
 
-### 2.5 Diálogos Modais & Guardião de Segurança (`ui/modal/`, `security.rs` & `ui/diff.rs`)
-- **Pilha de Modais (`ModalStack`):** Captura prioritária e exclusiva de teclas com foco protegido.
-- **Guardião de Contenção e Confirmação (`security.rs` & `ui/modal/danger.rs`):** Matriz determinística de avaliação de risco (`DangerAssessment`, `RiskCategory`) que intercepta chamadas destrutivas (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`, `DROP DATABASE`, etc.), suspendendo o fluxo de eventos em `suspended_events` até confirmação explícita via `DangerConfirmationModal` (`Enter` aprova, `Esc`/`Ctrl+C` bloqueia e interrompe).
-- **Backdrop Dimming Overlay:** Escurecimento visual automático da tela de fundo (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`) com foco e atenção direcionados ao diálogo ativo.
-- **Componente Genérico `DialogSelect<T>` (`ui/modal/select.rs`):** Componente unificado para diálogos de seleção (Card #19), com busca multitermo (título, categoria, descrição, atalho, badge), agrupamento visual por categoria, scroll offset persistente, navegação ergonômica completa (`Up`/`Down`, `Ctrl+N`/`Ctrl+P`, `Ctrl+J`/`Ctrl+K`, `PageUp`/`PageDown`, `Home`/`End`) e suporte nativo a interação por mouse (clique de seleção e rolagem com compensação de cabeçalhos de categoria via `last_area: Cell<Rect>`).
-- **Seletor de Modelos e Esforço (`ModelEffortModal`):** Interface em tela única com busca incremental em tempo real, normalização automática de catálogo (`normalize_catalog`) desacoplando sufixos de esforço e *slider* horizontal de reasoning (`◀ ●──◎──● ▶`) controlado por `Left`/`Right`/`Tab`/`BackTab`.
-- **Command Palette (`Ctrl + P`):** Acesso instantâneo a todas as rotinas e ações do harness implementado sobre `DialogSelect`.
-- **Diff Viewer Integrado:** Visualização e navegação de diffs de código com realce de sintaxe de adições e remoções.
-- **Hot-Respawn Modal:** Alternância rápida de modelos e parâmetros preservando o UUID da conversa (`--conversation`).
-- **Seletor de Sessões Anteriores (`/resume`):** Diálogo de retomada de conversas baseado em `DialogSelect<ModalAction>` que consulta o histórico de sessões persistido no SQLite WAL com deduplicação por UUID, busca instantânea, suporte a clique do mouse e disparo transparente de hot-respawn.
-- **Painel de Cotas e Limites de Modelos (`/quota` via `ui/modal/usage/`):** Inspeção em tempo real de limites semanais e de janela (5h) de cotas de modelos (Gemini Flash/Pro, Claude/GPT, Gemini 4 Argon) com extração em subprocesso isolado via `agy` CLI e POSIX process group, barra de preenchimento proporcional padronizada, cache local com TTL de 60 segundos e suporte a refresh manual (`r`).
+### 2.5 Modal Dialogs & Security Guardian (`ui/modal/`, `security.rs` & `ui/diff.rs`)
+- **Modal Stack (`ModalStack`):** Priority and exclusive key capture with protected focus.
+- **Containment and Confirmation Guardian (`security.rs` & `ui/modal/danger.rs`):** Deterministic risk assessment matrix (`DangerAssessment`, `RiskCategory`) intercepting destructive invocations (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`, `DROP DATABASE`, etc.), suspending the event stream in `suspended_events` until explicit confirmation via `DangerConfirmationModal` (`Enter` approves, `Esc`/`Ctrl+C` blocks and aborts).
+- **Backdrop Dimming Overlay:** Automatic visual dimming of the background (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`) with focus and attention directed to the active dialog.
+- **Generic Component `DialogSelect<T>` (`ui/modal/select.rs`):** Unified component for selection dialogs (Card #19), featuring multi-term search (title, category, description, shortcut, badge), visual category grouping, persistent scroll offset, full ergonomic navigation (`Up`/`Down`, `Ctrl+N`/`Ctrl+P`, `Ctrl+J`/`Ctrl+K`, `PageUp`/`PageDown`, `Home`/`End`), and native mouse interaction support (click-to-select and scrolling with category header offset compensation via `last_area: Cell<Rect>`).
+- **Model and Effort Selector (`ModelEffortModal`):** Single-screen interface with real-time incremental search, automatic catalog normalization (`normalize_catalog`) decoupling effort suffixes, and horizontal reasoning slider (`◀ ●──◎──● ▶`) controlled via `Left`/`Right`/`Tab`/`BackTab`.
+- **Command Palette (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
+- **Integrated Diff Viewer:** Code diff viewing and navigation with syntax highlighting for additions and removals.
+- **Hot-Respawn Modal:** Rapid switching of models and parameters while preserving conversation UUID (`--conversation`).
+- **Session Resume Selector (`/resume`):** Conversation resumption dialog based on `DialogSelect<ModalAction>` querying session history persisted in SQLite WAL with UUID deduplication, instant search, mouse click support, and transparent hot-respawn triggering.
+- **Model Quota and Limit Panel (`/quota` via `ui/modal/usage/`):** Real-time inspection of weekly and windowed (5h) model quota limits (Gemini Flash/Pro, Claude/GPT, Gemini 4 Argon) with extraction in an isolated subprocess via `agy` CLI and POSIX process group, standardized proportional fill bar, local in-memory cache with 60-second TTL, and manual refresh support (`r`).
 
-### 2.6 Estética Simétrica OpenCode, Visual Minimalista & Integridade de Clipboard (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
-- **Faixa de Usuário 100% Contínua:** Bloco de prompt do operador destacado com fundo preenchido de ponta a ponta (`BG_USER_CONTAINER`).
-- **Visual Minimalista de Thoughts e Ferramentas (Card #25):** Blocos de raciocínio colapsáveis adotam o padrão OpenCode `+ Thought` / `- Thought` com gutter vertical contínuo `│ ` em `ACCENT_RUBY`. Ferramentas e comandos substituem badges volumosos (`[DONE]`, `[RUNNING]`) por marcador circular minimalista `●` colorido por status (verde, amarelo, vermelho) e indentação estruturada.
-- **Alinhamento na Coluna 0:** Remoção de identificadores ruidosos `[auto]` do título do input e do rodapé do turno (`▣`), alinhando mensagens e spinner na coluna zero do terminal.
-- **Extração Fiel para Clipboard:** Normalização e remoção de prefixos decorativos (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`, `"│ "`) calculando offsets visuais para que seleções com mouse no terminal copiem texto puro sem resíduos de bordas ou espaços laterais.
+### 2.6 Symmetric OpenCode Aesthetics, Minimalist Visuals & Clipboard Integrity (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
+- **100% Continuous User Band:** Operator prompt block highlighted with full edge-to-edge background fill (`BG_USER_CONTAINER`).
+- **Minimalist Thought and Tool Visuals (Card #25):** Collapsible reasoning blocks adopt the OpenCode `+ Thought` / `- Thought` pattern with continuous vertical gutter `│ ` in `ACCENT_RUBY`. Tools and commands replace bulky badges (`[DONE]`, `[RUNNING]`) with a minimalist circular marker `●` colored by status (green, yellow, red) and structured indentation.
+- **Column 0 Alignment:** Removal of noisy `[auto]` identifiers from input title and turn footer (`▣`), aligning messages and spinner at terminal column zero.
+- **Faithful Clipboard Extraction:** Normalization and removal of decorative prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`, `"│ "`) by calculating visual offsets so terminal mouse selections copy raw text without border remnants or lateral whitespace.
 
-### 2.7 Welcome State, Context Sidebar e Pop-up em 2 Colunas (`ui/app/render.rs` & `ui/autocomplete.rs`)
-- **Welcome State Centralizado:** Exibição de cabeçalho Frontal e atalhos rápidos (`/help`, `/model`, `/diff`, `Ctrl+P`) antes do primeiro envio, transitando fluidamente para a conversa.
-- **Context Sidebar Responsiva:** Layout dinâmico de duas colunas ativado em terminais largos ($\ge 100$ colunas), exibindo identificador de sessão ativa, contagem de tokens, barra de consumo percentual da janela de contexto e path do workspace.
-- **Indicador Flutuante de Rolagem:** Botão efêmero `" ▼ Scroll to bottom "` renderizado com camada de limpeza sobre o chat sob desancoragem manual do viewport.
-- **Popover de Autocompletação em 2 Colunas:** Menu flutuante em duas colunas alinhadas (comando + descrição funcional) e janela deslizante de rolagem para listas longas (`> 8` itens).
+### 2.7 Welcome State, Context Sidebar, and 2-Column Popover (`ui/app/render.rs` & `ui/autocomplete.rs`)
+- **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission, smoothly transitioning into chat.
+- **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
+- **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
+- **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
 
 ---
 
-## 3. Matriz de Cores e Estilo Visual (Atlas Crimson)
+## 3. Color Matrix and Visual Style (Atlas Crimson)
 
-| Elemento Visual | Constante | Cor / Valor Hex | Papel na Interface |
+| Visual Element | Constant | Color / Hex Value | Role in Interface |
 | :--- | :--- | :--- | :--- |
-| Container do Usuário | `BG_USER_CONTAINER` | `Rgb(24, 15, 28)` (`#180F1C`) | Fundo obsidiana com matiz bordô para container de prompt do operador. |
-| Acento Primário | `ACCENT_PRIMARY` | `Rgb(177, 12, 41)` (`#B10C29`) | Vermelho carmesim para logotipo `frontal`, bordas ativas e seleção principal. |
-| Acento Highlight | `ACCENT_HIGHLIGHT` | `Rgb(255, 59, 80)` (`#FF3B50`) | Vermelho sangue elétrico para spinner de streaming ativo e cursores. |
-| Acento Rubi | `ACCENT_RUBY` | `Rgb(134, 16, 44)` (`#86102C`) | Rubi médio para badges de ambiente, pílulas e seleções de diálogo. |
-| Bordas Sutis | `BORDER_SUBTLE` | `Rgb(96, 18, 40)` (`#601228`) | Caixas de modais, inputs e divisórias em vinho profundo. |
-| Texto Principal | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | Mensagens e títulos de alta legibilidade. |
-| Texto Silenciado | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadados, atalhos, pensamentos colapsados e timestamps. |
-| Marcador de Aba Ativa | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Indicador circular carmesim sincronizado com `ACCENT_PRIMARY` (`●`). |
-| Backdrop Dimming Fundo | `BACKDROP_BG` | `Color::Black` | Fundo preto sólido para escurecimento de modais. |
-| Backdrop Dimming Texto | `BACKDROP_FG` | `Color::DarkGray` | Atenuação do texto sob modais ativos. |
+| User Container | `BG_USER_CONTAINER` | `Rgb(24, 15, 28)` (`#180F1C`) | Obsidian background with burgundy tint for operator prompt container. |
+| Primary Accent | `ACCENT_PRIMARY` | `Rgb(177, 12, 41)` (`#B10C29`) | Crimson red for `frontal` logo, active borders, and primary selection. |
+| Highlight Accent | `ACCENT_HIGHLIGHT` | `Rgb(255, 59, 80)` (`#FF3B50`) | Electric blood red for active streaming spinner and cursors. |
+| Ruby Accent | `ACCENT_RUBY` | `Rgb(134, 16, 44)` (`#86102C`) | Medium ruby for environment badges, pills, and dialog selections. |
+| Subtle Borders | `BORDER_SUBTLE` | `Rgb(96, 18, 40)` (`#601228`) | Modal boxes, inputs, and dividers in deep wine. |
+| Primary Text | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | High-legibility messages and titles. |
+| Muted Text | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadata, shortcuts, collapsed thoughts, and timestamps. |
+| Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Crimson circular indicator synchronized with `ACCENT_PRIMARY` (`●`). |
+| Backdrop Dimming Background | `BACKDROP_BG` | `Color::Black` | Solid black background for modal dimming. |
+| Backdrop Dimming Text | `BACKDROP_FG` | `Color::DarkGray` | Text attenuation under active modals. |
 
 ---
 
-## 4. Cobertura de Testes e Gates de Qualidade
+## 4. Test Coverage and Quality Gates
 
-A suíte de testes automatizada do Frontal (versão `0.9.0`) é compilada em binário único de integração (`tests/suite.rs`) e particionada em 8 domínios herméticos com 150 testes aprovados:
+Frontal's automated test suite (version `0.9.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 150 passed tests:
 
-| Domínio de Teste | Quantidade | Escopo de Validação |
+| Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
-| `tests/domains/architecture.rs` | 4 testes | Invariantes mecânicas de arquitetura (teto de 500 linhas, ausência de comentários, matriz adversarial e sincronização de metadados). |
-| `tests/domains/protocol_and_cli.rs` | 13 testes | Protocolo `stream-json`, NDJSON, buffer 16MB, flags CLI e `--version` / `-V`. |
-| `tests/domains/engine_and_session.rs` | 10 testes | Subprocesso `agy`, isolamento POSIX `setpgid`/`killpg`, replay e multiplexação MPSC. |
-| `tests/domains/cache_and_markdown.rs` | 16 testes | RenderCache L1/L2 $O(1)$, streaming Markdown, realce `syntect` e cards de ferramentas. |
-| `tests/domains/viewport_and_clipboard.rs` | 16 testes | Sticky scroll, seleção limpa, word-wrap UTF-8, OSC 52 e notificações sensoriais. |
-| `tests/domains/editor_and_history.rs` | 16 testes | Editor `ropey`, extmarks atômicos, paste pills, autocomplete e SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | 55 testes | Ciclo de abas, streaming em segundo plano, modais, diff viewer, DialogSelect e dimming backdrop. |
-| `tests/domains/tui_integration/` | 20 testes | Layout OpenCode, tema Atlas Crimson, welcome state, context sidebar, popover 2 colunas e dimensões adversariais. |
-| **Total** | **150 testes** | **100% aprovados, zero warnings de clippy, zero comentários no código.** |
+| `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
+| `tests/domains/protocol_and_cli.rs` | 13 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
+| `tests/domains/engine_and_session.rs` | 10 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, and MPSC multiplexing. |
+| `tests/domains/cache_and_markdown.rs` | 16 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
+| `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
+| `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
+| `tests/domains/tabs_and_modals/` | 55 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, and backdrop dimming. |
+| `tests/domains/tui_integration/` | 20 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **150 tests** | **100% passed, zero clippy warnings, zero comments in code.** |

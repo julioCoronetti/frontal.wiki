@@ -1,23 +1,23 @@
-# Protótipo Legado (Python / Textual)
+# Legacy Prototype (Python / Textual)
 
-## Contexto Histórico
-A versão inicial do Frontal (`v0.1`) foi construída em Python utilizando as bibliotecas `Textual` e `Rich`, tendo como objetivo desacoplar uma interface TUI do motor `agy`.
+## Historical Context
+The initial version of Frontal (`v0.1`) was built in Python using the `Textual` and `Rich` libraries, aiming to decouple a TUI interface from the `agy` engine.
 
-O código integral desta versão foi preservado no repositório na branch Git dedicada `legacy`.
+The complete code of this version has been preserved in the repository on the dedicated Git branch `legacy`.
 
-Para acessar o código legado:
+To access the legacy code:
 ```bash
 git checkout legacy
 ```
 
-## Componentes Desenvolvidos
-- **Orquestração de Subprocesso (`agy_tui/engine.py`):** Gerenciamento assíncrono do ciclo de vida do motor `agy` com streams não-bloqueantes.
-- **Parser de Protocolo (`agy_tui/protocol.py`):** Normalização e tipagem dos eventos JSON (`stream-json`).
-- **Persistência de Sessões (`agy_tui/session.py`):** Histórico de conversas isolado por arquivos.
-- **Área de Transferência Multiplataforma (`agy_tui/clipboard.py`):** Suporte ordenado a WSL2, ANSI OSC 52, Wayland e X11.
-- **Suíte de Testes Automatizados (`tests/`):** Mock do motor e cobertura de testes funcionais.
+## Developed Components
+- **Subprocess Orchestration (`agy_tui/engine.py`):** Asynchronous lifecycle management of the `agy` engine with non-blocking streams.
+- **Protocol Parser (`agy_tui/protocol.py`):** Normalization and typing of JSON events (`stream-json`).
+- **Session Persistence (`agy_tui/session.py`):** Conversation history isolated across files.
+- **Cross-Platform Clipboard (`agy_tui/clipboard.py`):** Ordered support for WSL2, ANSI OSC 52, Wayland, and X11.
+- **Automated Test Suite (`tests/`):** Engine mock and functional test coverage.
 
-## Razões da Descontinuação
-1. **Gargalo no Streaming de Tokens:** Reflow contínuo da árvore DOM do Textual gerando lentidão e travamentos visuais.
-2. **Ergonomia de Terminal Comprometida:** Captura agressiva de eventos de mouse e alt-screen forçado, impedindo a seleção nativa e a rolagem fluida do emulador de terminal.
-3. **Decisão Arquitetural:** Transição para uma implementação focada em alta performance nativa, determinismo e simplicidade operacional.
+## Reasons for Discontinuation
+1. **Token Streaming Bottleneck:** Continuous reflow of Textual's DOM tree causing slowness and visual stutters.
+2. **Compromised Terminal Ergonomics:** Aggressive mouse event capture and forced alternate screen, preventing native selection and smooth scrolling in the terminal emulator.
+3. **Architectural Decision:** Transition to an implementation focused on native high performance, determinism, and operational simplicity.

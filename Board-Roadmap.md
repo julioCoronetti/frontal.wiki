@@ -1,74 +1,74 @@
-# Planejamento Arquitetural, Stack e Roadmap do Frontal
+# Frontal Architectural Planning, Stack, and Roadmap
 
-Documento oficial de especificação técnica da arquitetura, ecossistema de crates em Rust, domínios de capacidade e fluxo contínuo por cards do **Frontal**, consolidado após a engenharia reversa exaustiva do **Antigravity CLI (`agy`)** e do **OpenCode**.
-
----
-
-## 1. Visão Geral e Objetivos de Engenharia
-
-O Frontal é um harness de terminal (TUI) de alta performance escrito em **Rust**, projetado para desacoplar a interface visual da execução de modelos agênticos, consumindo o protocolo `stream-json` emitido via pipes (`stdin`/`stdout`) pelo Antigravity CLI (`agy`) e motores compatíveis.
-
-### Metas Estratégicas
-- **Latência Zero e 60 FPS Estáveis**: Eliminar travamentos de interface, quebras de scrollback e quedas de framerate durante fluxos massivos de streaming de tokens.
-- **Isolamento de Processos**: Desacoplamento estrito entre o ciclo de vida do motor de IA (subprocesso) e a camada de renderização do terminal.
-- **Ergonomia Visual Superior**: Incorporar a solidez de terminal do `agy` aliada à riqueza de apresentação do OpenCode (cards dedicados de ferramentas, blocos colapsáveis de raciocínio, pílulas de contexto e múltiplos painéis responsivos).
-- **Consumo Mínimo de Recursos**: Binário compilado único em Rust com zero dependências externas de runtime (sem V8, Bun, Python ou Node).
+Official technical specification document for the architecture, Rust crate ecosystem, capability domains, and continuous card-driven workflow of **Frontal**, consolidated after exhaustive reverse engineering of the **Antigravity CLI (`agy`)** and **OpenCode**.
 
 ---
 
-## 2. Stack Tecnológica Oficial (Rust)
+## 1. Overview and Engineering Goals
 
-A seleção de crates foi rigorosamente avaliada para garantir velocidade de compilação, estabilidade e aderência às demandas de um harness de terminal em streaming contínuo.
+Frontal is a high-performance terminal user interface (TUI) harness written in **Rust**, designed to decouple the visual interface from agentic model execution, consuming the `stream-json` protocol emitted via pipes (`stdin`/`stdout`) by the Antigravity CLI (`agy`) and compatible engines.
 
-### A. Tabela Oficial de Crates
+### Strategic Goals
+- **Zero Latency and Stable 60 FPS**: Eliminate interface freezes, scrollback breakage, and framerate drops during massive token streaming.
+- **Process Isolation**: Strict decoupling between AI engine lifecycle (subprocess) and terminal rendering layer.
+- **Superior Visual Ergonomics**: Blend the terminal solidity of `agy` with the rich presentation of OpenCode (dedicated tool cards, collapsible thought blocks, context pills, and multiple responsive panels).
+- **Minimal Resource Consumption**: Single compiled Rust binary with zero external runtime dependencies (no V8, Bun, Python, or Node).
 
-| Camada Arquitetural | Crate / Biblioteca | Versão / Configuração | Papel e Justificativa Técnica |
+---
+
+## 2. Official Technology Stack (Rust)
+
+The crate selection was rigorously evaluated to ensure compilation speed, stability, and adherence to the demands of a continuous-streaming terminal harness.
+
+### A. Official Crates Table
+
+| Architectural Layer | Crate / Library | Version / Configuration | Technical Role and Rationale |
 | :--- | :--- | :--- | :--- |
-| **Apresentação & TUI** | `ratatui` | `latest` (recursos base) | Motor de renderização em *immediate-mode* com double-buffering e layout determinístico via `Rect`. |
-| **Backend de Terminal** | `crossterm` | `latest` (`event-stream`) | Manipulação de modo raw, suporte a TrueColor (24-bit), Kitty Keyboard Protocol e diff de células em microssegundos. |
-| **Async Runtime & IPC** | `tokio` | `1.x` (`full`) | Runtime assíncrono para orquestração de subprocessos (`tokio::process`), canais IPC (`mpsc`, `broadcast`) e temporizadores. |
-| **Leitura de Pipes** | `tokio-util` | `0.7.x` (`codec`) | Decodificação contínua via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` para prevenção de alocação descontrolada e buffer overflow. |
-| **Serialização** | `serde`, `serde_json` | `1.x` (`derive`) | Deserialização tipada de payloads `stream-json` e modelagem da máquina de estados do protocolo. |
-| **Editor de Prompt** | `ropey` + Token Registry | `1.x` (custom buffer) | Buffer de texto baseado em árvore B-Tree (Rope) para edição rápida, suporte a menções atômicas (`@`, `/`) e colapso de pastes longos. |
-| **Parsing de Markdown** | `pulldown-cmark` | `0.12.x` (stream parser) | Parser de eventos CommonMark de alto desempenho para montagem modular da árvore de mensagens (`MessageBlock`). |
-| **Realce de Sintaxe** | `syntect` | `5.x` (`default-fancy`) | Destaque sintático incremental por linha (`HighlightLines`) com 150+ gramáticas embutidas sem compilação de bibliotecas C. |
-| **Persistência Local** | `rusqlite` | `0.32.x` (`bundled`) | SQLite embutido configurado em modo WAL para histórico de comandos, metadados de sessões e cache local. |
-| **Área de Transferência** | `arboard` + OSC 52 | `3.x` | Acesso nativo ao clipboard do sistema operacional com escape sequence OSC 52 para ambientes remotos (SSH). |
-| **Terminal Virtual (PTY)** | `portable-pty` | `0.8.x` (escopo futuro) | Extensão opcional futura caso seja integrado um emulador de terminal interativo embutido (fora do escopo ativo). |
+| **Presentation & TUI** | `ratatui` | `latest` (base features) | Immediate-mode rendering engine with double-buffering and deterministic `Rect` layout. |
+| **Terminal Backend** | `crossterm` | `latest` (`event-stream`) | Raw mode manipulation, TrueColor (24-bit) support, Kitty Keyboard Protocol, and microsecond cell diffing. |
+| **Async Runtime & IPC** | `tokio` | `1.x` (`full`) | Async runtime for subprocess orchestration (`tokio::process`), IPC channels (`mpsc`, `broadcast`), and timers. |
+| **Pipe Reading** | `tokio-util` | `0.7.x` (`codec`) | Continuous decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` preventing buffer overflow and unbounded allocation. |
+| **Serialization** | `serde`, `serde_json` | `1.x` (`derive`) | Typed deserialization of `stream-json` payloads and protocol state machine modeling. |
+| **Prompt Editor** | `ropey` + Token Registry | `1.x` (custom buffer) | B-Tree text buffer (Rope) for fast editing, atomic mentions (`@`, `/`), and long paste collapse. |
+| **Markdown Parsing** | `pulldown-cmark` | `0.12.x` (stream parser) | High-performance CommonMark event parser for modular message tree assembly (`MessageBlock`). |
+| **Syntax Highlighting** | `syntect` | `5.x` (`default-fancy`) | Incremental per-line syntax highlighting (`HighlightLines`) with 150+ embedded grammars without C library compilation. |
+| **Local Persistence** | `rusqlite` | `0.32.x` (`bundled`) | Embedded SQLite configured in WAL mode for command history, session metadata, and local cache. |
+| **Clipboard** | `arboard` + OSC 52 | `3.x` | Native OS clipboard access with OSC 52 escape sequences for remote environments (SSH). |
+| **Virtual Terminal (PTY)** | `portable-pty` | `0.8.x` (future scope) | Optional future extension if an interactive embedded terminal emulator is integrated (outside active scope). |
 
 ---
 
-### B. Decisões Críticas de Troca de Ferramentas (Pós-Auditoria)
+### B. Critical Tooling Decisions (Post-Audit)
 
-1. **Substituição de `tui-textarea` por `ropey` + Token Registry Próprio**:
-   - *Limitação do `tui-textarea`*: Baseado em `Vec<String>` simples com estilização restrita a regex. Não possui representação nativa de **tokens semânticos atômicos** (pílulas de contexto `@arquivo`, referências de linha `main.rs#10-25` ou comandos `/cmd` que devem ser navegados e deletados como um único caractere).
-   - *Limitação em Pastes Longos*: Inserções volumosas (> 5 linhas) no `tui-textarea` deslocam e deformam o layout do terminal. Manter centenas de linhas coladas diretamente no buffer enquanto são ocultadas na tela causaria divergência entre os índices de caractere/linha do Rope e a posição real do cursor.
-   - *Solução Adotada*: Criação de uma struct dedicada `PromptEditor` utilizando a crate `ropey` associada a uma tabela de extmarks. Textos colados longos (> 5 linhas) são armazenados em um `HashMap<PasteId, String>` fora do `Rope`, inserindo no buffer apenas o token atômico visual `[Pasted #id: ~N lines]`. O payload bruto é reexpandido de forma transparente apenas na montagem da mensagem JSON enviada ao `stdin` do `agy`.
+1. **Replacement of `tui-textarea` with `ropey` + Custom Token Registry**:
+   - *Limitation of `tui-textarea`*: Based on simple `Vec<String>` with styling limited to regex. Lacks native representation of **atomic semantic tokens** (context pills `@file`, line references `main.rs#10-25`, or `/cmd` commands navigated and deleted as a single character).
+   - *Limitation on Long Pastes*: Bulky insertions (> 5 lines) in `tui-textarea` distort the terminal layout. Retaining hundreds of pasted lines in the buffer while hiding them visually would cause divergence between Rope character/line indices and actual cursor position.
+   - *Adopted Solution*: Dedicated `PromptEditor` struct utilizing `ropey` paired with an extmark table. Long pasted text (> 5 lines) is stored in a `HashMap<PasteId, String>` outside the `Rope`, inserting only the visual atomic token `[Pasted #id: ~N lines]` into the buffer. Raw payload is transparently re-expanded only when assembling the JSON message sent to `agy`'s `stdin`.
 
-2. **Substituição de `ratatui-markdown` por Integração Direta com `pulldown-cmark`**:
-   - *Limitação de crates prontas*: `ratatui-markdown` e similares geram uma estrutura estática `ratatui::text::Text` monolítica. Elas recalculam todo o documento a cada alteração e não suportam:
-     - Streaming incremental de tokens delta.
-     - Blocos colapsáveis de raciocínio interno (*thought blocks*).
-     - Cards dinâmicos de chamada de ferramentas com status visual (`running`, `completed`, `error`).
-   - *Solução Adotada*: Consumo direto dos eventos SAX do `pulldown-cmark` gerando uma árvore interna de blocos tipados (`enum MessageBlock { Text, Code, ToolCall, Thought }`), renderizados e cacheados individualmente.
+2. **Replacement of `ratatui-markdown` with Direct `pulldown-cmark` Integration**:
+   - *Limitation of off-the-shelf crates*: `ratatui-markdown` and similar crates generate a monolithic static `ratatui::text::Text` structure. They recalculate the entire document on every change and lack support for:
+     - Incremental streaming of delta tokens.
+     - Collapsible internal reasoning blocks (*thought blocks*).
+     - Dynamic tool invocation cards with visual status (`running`, `completed`, `error`).
+   - *Adopted Solution*: Direct consumption of `pulldown-cmark` SAX events producing an internal tree of typed blocks (`enum MessageBlock { Text, Code, ToolCall, Thought }`), rendered and cached individually.
 
-3. **Manutenção do `syntect` (Rejeição de Tree-sitter em Rust)**:
-   - *Avaliação do OpenCode*: O OpenCode utiliza Tree-sitter WASM porque o runtime Bun executa módulos WebAssembly sem compilação de código nativo C.
-   - *Custo em Rust*: No Rust, o uso de gramáticas nativas Tree-sitter exigiria incluir mais de 30 crates `tree-sitter-*`, cada uma demandando compilação de código C via `cc` no build. Isso inflaria dramaticamente os tempos de compilação e quebraria a portabilidade entre plataformas.
-   - *Vantagem do `syntect`*: Empacota gramáticas Sublime em binário serializado rápido, processando realce sintático incrementalmente linha a linha com zero overhead de compilador C.
+3. **Retaining `syntect` (Rejection of Tree-sitter in Rust)**:
+   - *OpenCode Evaluation*: OpenCode uses Tree-sitter WASM because the Bun runtime runs WebAssembly modules without native C code compilation.
+   - *Cost in Rust*: In Rust, native Tree-sitter grammars would require importing 30+ `tree-sitter-*` crates, each requiring C compilation via `cc` during build. This would dramatically inflate build times and compromise cross-platform portability.
+   - *Advantage of `syntect`*: Bundles Sublime grammars into a fast serialized binary, processing syntax highlighting incrementally line-by-line with zero C compiler overhead.
 
 ---
 
-## 3. Diretrizes Arquiteturais e Padrões de Engenharia
+## 3. Architectural Guidelines and Engineering Patterns
 
-A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode` define com precisão os limites arquiteturais do Frontal.
+The cross-analysis between the simplicity of `agy` and the sophistication of `opencode` precisely defines Frontal's architectural boundaries.
 
 ```
 +-------------------------------------------------------------------------------+
-| FLUXO ARQUITETURAL DO FRONTAL (Rust Engine)                                  |
+| FRONTAL ARCHITECTURAL FLOW (Rust Engine)                                      |
 |                                                                               |
 |   +-----------------------+                                                   |
-|   |  Subprocesso agy /    |                                                   |
+|   |  agy Subprocess /     |                                                   |
 |   |  stream-json Engine   |                                                   |
 |   +-----------+-----------+                                                   |
 |               | stdout (NDJSON stream)                                        |
@@ -92,271 +92,270 @@ A análise cruzada entre a simplicidade do `agy` e a sofisticação do `opencode
 +-------------------------------------------------------------------------------+
 ```
 
-### A. O que NÃO Devemos Adotar do OpenCode (Anti-Patterns para o Frontal)
-1. **Servidor HTTP/SSE In-Memory**: O OpenCode precisou de um servidor HTTP/SSE interno para unificar suas superfícies Web, Desktop e TUI. O Frontal é um harness focado em terminal e interage com o `agy` diretamente via pipes de processo. A adoção de HTTP/SSE traria risco de portas, overhead de serialização e vulnerabilidades de rede desnecessárias.
-2. **Git Sombra no Terminal**: O OpenCode executa Git Plumbing (`write-tree`, `alternates`) porque é o próprio motor executor de ferramentas. No Frontal, o motor subjacente (`agy`) já é responsável pelo isolamento e modificação do sistema de arquivos. Recriar snapshots Git no harness causaria I/O concorrente desnecessário.
-3. **CQRS e Event Sourcing Pesado**: O sequenciamento estrito (`seq`) e tabelas de projeção relacionais pesadas são desnecessárias para um harness de terminal. O Frontal utilizará SQLite de forma leve para metadados e histórico.
+### A. What We Must NOT Adopt from OpenCode (Anti-Patterns for Frontal)
+1. **In-Memory HTTP/SSE Server**: OpenCode required an internal HTTP/SSE server to unify Web, Desktop, and TUI surfaces. Frontal is a terminal-focused harness and interacts with `agy` directly through process pipes. Adopting HTTP/SSE would introduce port conflict risks, serialization overhead, and unnecessary network attack surfaces.
+2. **Shadow Git in the Terminal**: OpenCode runs Git Plumbing (`write-tree`, `alternates`) because it is the tool-executing engine itself. In Frontal, the underlying engine (`agy`) is already responsible for filesystem isolation and modification. Recreating Git snapshots in the harness would cause redundant concurrent I/O.
+3. **Heavy CQRS and Event Sourcing**: Strict sequencing (`seq`) and heavy relational projection tables are unnecessary for a terminal harness. Frontal uses lightweight SQLite for metadata and history.
 
-### B. O que Devemos Adotar do OpenCode e do Agy
-1. **Cache de Renderização em Dois Níveis (Render Memoization)**:
-   - Jamais processar Markdown ou realce de sintaxe dentro do closure de desenho `terminal.draw()`.
-   - **Nível 1 (Semântico / Imutável):** Mensagens finalizadas são convertidas em uma AST interna de blocos (`Vec<MessageBlock>`), com tokens sintáticos do `syntect` gerados uma única vez, independentemente da largura do terminal.
-   - **Nível 2 (Visual / Dependente do Viewport):** Cache visual `RenderedTurnCache { width: u16, revision: u64, visual_lines: Vec<Line<'static>> }`. As linhas são quebradas e cacheadas apenas para a largura atual `width`. O recálculo só é disparado sob evento de redimensionamento (`SIGWINCH` / `area.width != cached.width`) ou alteração de estado colapsado (quando o usuário expande/recolhe blocos de raciocínio ou ferramentas, incrementando `revision`).
-   - Apenas o turno ativo em streaming processa deltas incrementais. Isso garante custo de desenho $O(1)$ e 60 FPS contínuos, sem recálculo repetido de word-wrapping no loop de renderização.
-2. **Sticky Scroll Inteligente**:
-   - O viewport permanece ancorado na última linha durante o streaming de tokens.
-   - Caso o usuário utilize o mouse wheel ou teclas de navegação para subir no histórico, a ancoragem é desativada imediatamente.
-   - Ao rolar de volta para o final da conversa, a ancoragem automática é restaurada.
-3. **Colapso Inteligente de Pastes Volumosos**:
-   - Inserções de texto na área de transferência com mais de 5 linhas são compactadas visualmente em uma pílula `[Pasted #id: ~N lines]`, preservando o buffer integral em memória e evitando distorções no terminal.
-4. **Blindagem e Limpeza Estrita de Subprocessos**:
-   - Configuração de liderança de grupo (`setpgid(0, 0)` via `std::os::unix::process::CommandExt::process_group(0)`).
-   - No `pre_exec` do subprocesso `agy`, invocar `libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM)`. Para blindar contra race conditions no boot, validar imediatamente: `if libc::getppid() != parent_pid { libc::_exit(1); }`.
-   - O disparo de subprocessos deve ocorrer sempre na thread principal de orquestração do harness (nunca em worker threads efêmeras do Tokio onde `PR_SET_PDEATHSIG` ficaria vinculado a um TID descartável).
-   - Registro de hook de pânico (`std::panic::set_hook`) no Frontal que restaura o terminal (`disable_raw_mode`, `LeaveAlternateScreen`) e despacha `killpg(pgid, SIGTERM)` antes de abortar o processo mestre.
-
----
-
-## 4. Capacidades Arquiteturais Consolidadas e Critérios de Qualidade (v0.9.0)
-
-A arquitetura do Frontal é organizada em domínios modulares de capacidade, evoluindo em fluxo contínuo orientado por cards do Project Board com critérios estritos de invariância e qualidade.
+### B. What We Must Adopt from OpenCode and Agy
+1. **Two-Level Render Cache (Render Memoization)**:
+   - Never process Markdown or syntax highlighting inside the `terminal.draw()` closure.
+   - **Level 1 (Semantic / Immutable):** Finalized messages are converted into an internal block AST (`Vec<MessageBlock>`), with `syntect` syntax tokens generated exactly once, independent of terminal width.
+   - **Level 2 (Visual / Viewport-Dependent):** Visual cache `RenderedTurnCache { width: u16, revision: u64, visual_lines: Vec<Line<'static>> }`. Lines are wrapped and cached only for the current `width`. Recalculation is triggered only on resize events (`SIGWINCH` / `area.width != cached.width`) or collapsed state changes (when the user expands/collapses thoughts or tool blocks, incrementing `revision`).
+   - Only the active streaming turn processes incremental deltas. This guarantees $O(1)$ draw cost and continuous 60 FPS, without repeated word-wrapping recomputations in the render loop.
+2. **Intelligent Sticky Scroll**:
+   - Viewport remains anchored to the last line during token streaming.
+   - If the user uses the mouse wheel or navigation keys to scroll up into history, anchoring is immediately disengaged.
+   - Scrolling back to the end of the conversation restores automatic anchoring.
+3. **Intelligent Collapse of Bulky Pastes**:
+   - Clipboard text insertions exceeding 5 lines are visually compacted into a `[Pasted #id: ~N lines]` pill, preserving the complete buffer in memory while preventing terminal distortion.
+4. **Strict Subprocess Shielding and Cleanup**:
+   - Process group leadership configuration (`setpgid(0, 0)` via `std::os::unix::process::CommandExt::process_group(0)`).
+   - In the `pre_exec` hook of the `agy` subprocess, call `libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM)`. To protect against boot race conditions, validate immediately: `if libc::getppid() != parent_pid { libc::_exit(1); }`.
+   - Subprocess spawning must always occur on the harness's main orchestration thread (never inside ephemeral Tokio worker threads where `PR_SET_PDEATHSIG` would bind to a disposable TID).
+   - Registration of a panic hook (`std::panic::set_hook`) in Frontal that restores the terminal (`disable_raw_mode`, `LeaveAlternateScreen`) and dispatches `killpg(pgid, SIGTERM)` before aborting the master process.
 
 ---
 
-### 4.1 Fundação, Protocolo e IPC Headless
-- [x] Configuração do workspace Cargo, linters (`clippy -- -D warnings`), formatação (`rustfmt`) e ausência total de comentários no código ([AGENTS.md](file:///home/julio_regino/workspace/Github/frontal/AGENTS.md)).
-- [x] Envelope de eventos internos multiplexado com `(SessionId, EngineEvent)` desde a fundação.
-- [x] Deserialização `serde` tipada do protocolo `stream-json` (`init`, `step_update`, `result`, chamadas de ferramentas e telemetria de uso), com tratamento resiliente de campos desconhecidos.
-- [x] Abstração de transporte `EngineTransport` com implementação dupla: `SubprocessEngine` (execução do binário nativo `agy`) e `FixtureReplayEngine` (reprodução determinística de fluxos `.ndjson` para testes offline).
-- [x] Orquestração assíncrona de subprocessos via `tokio::process`, decodificação de linhas via `LinesCodec::new_with_max_length(16 * 1024 * 1024)` e dreno contínuo do `stderr` em task dedicada.
-- [x] Isolamento POSIX robusto: liderança de grupo (`process_group(0)`), `PR_SET_PDEATHSIG` na thread principal, validação de `getppid()` no `pre_exec` e método `EngineHandle::interrupt()` despachando `killpg(pgid, SIGINT)`.
-- [x] Driver CLI headless (`cargo run -- --headless --prompt "..."` e `--replay-file <path>`) para verificação ponta a ponta sem TUI.
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.9.0, 150 tests)
 
-#### Invariantes Consolidadas — Fundação e IPC
-- **Contrato Tipado Completo:** 100% dos eventos reais do `agy 1.4.7` mapeados sem falhas de parse em testes unitários.
-- **Resiliência de Buffer:** Leitura de payloads NDJSON de até 16 MB sem estouro de buffer nem travamento de backpressure.
-- **Zero Processos Órfãos:** Testes comprovando que encerramento normal, erro de pipe, `SIGINT` ou `kill -9` do Frontal finalizam imediatamente todos os subprocessos filhos.
-- **Driver Headless Verificado:** Execução bem-sucedida de um turno real contra o `agy` e de um turno simulado via fixture `.ndjson`.
+Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
 ---
 
-### 4.2 Core TUI, Viewport da Conversa e Cache de 2 Níveis
-- [x] Inicialização limpa de terminal com `crossterm` e `ratatui`: modo raw, alternate screen, TrueColor e `EnableBracketedPaste`.
-- [x] Registro de `std::panic::set_hook` para restauração garantida do terminal (`disable_raw_mode`, `LeaveAlternateScreen`) antes de abortar.
-- [x] Loop de eventos com renderização assíncrona desacoplada a 60 FPS debounced.
-- [x] Viewport com histórico e máquina de estados de `Sticky Scroll` (auto-scroll na base, desancoragem imediata em rolagem manual e reancoragem ao retornar ao rodapé).
-- [x] Cache de renderização em 2 níveis: Nível 1 (AST semântica imutável `MessageBlock`) e Nível 2 (`RenderedTurnCache` indexado por `(width, revision)`).
-- [x] Implementação do widget provisório `MinimalInputStub` (~40 linhas) para digitação básica (`String`, `Backspace`, `Enter`) viabilizando testes de turnos na TUI antes do editor avançado.
-- [x] Testes de layout e renderização com `ratatui::backend::TestBackend` sem necessidade de TTY interativo.
+### 4.1 Foundation, Protocol, and Headless IPC
+- [x] Cargo workspace configuration, linters (`clippy -- -D warnings`), formatting (`rustfmt`), and zero comments in code ([AGENTS.md](file:///home/julio_regino/workspace/Github/frontal/AGENTS.md)).
+- [x] Internal event envelope multiplexed with `(SessionId, EngineEvent)` from the ground up.
+- [x] Typed `serde` deserialization of the `stream-json` protocol (`init`, `step_update`, `result`, tool calls, and usage telemetry), with resilient handling of unknown fields.
+- [x] `EngineTransport` transport abstraction with dual implementation: `SubprocessEngine` (native `agy` binary execution) and `FixtureReplayEngine` (deterministic replay of `.ndjson` streams for offline testing).
+- [x] Asynchronous subprocess orchestration via `tokio::process`, line decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, and continuous `stderr` draining in a dedicated task.
+- [x] Robust POSIX isolation: process group leadership (`process_group(0)`), `PR_SET_PDEATHSIG` on the main thread, `getppid()` validation in `pre_exec`, and `EngineHandle::interrupt()` method dispatching `killpg(pgid, SIGINT)`.
+- [x] Headless CLI driver (`cargo run -- --headless --prompt "..."` and `--replay-file <path>`) for end-to-end verification without TUI.
 
-#### Invariantes Consolidadas — Core TUI e Cache
-- **Invariante $O(1)$ de Renderização:** Em conversa com centenas de mensagens, os turnos consolidados registram zero recomputações de layout a cada novo token no turno ativo.
-- **Sticky Scroll Determinístico:** Testes automatizados cobrindo auto-scroll, desancoragem sob `ScrollUp` e reancoragem sob `ScrollDown`.
-- **Restauração Limpa:** Zero corrupção de terminal em caso de pânico ou cancelamento.
-
----
-
-### 4.3 Streaming de Markdown, Realce Incremental e Tool Cards
-- [x] Pipeline incremental de Markdown sobre `pulldown-cmark`, tolerante a cercas de código e tabelas abertas durante o streaming.
-- [x] Realce sintático incremental com `syntect` preservando checkpoints `(ParseState, HighlightState)` por linha concluída.
-- [x] Cards visuais dedicados para execução de ferramentas (`running`, `completed`, `error`) com exibição de parâmetros e saídas.
-- [x] Blocos colapsáveis de raciocínio interno (*thought blocks*) com toggle via teclado/mouse invalidando apenas o Nível 2 de cache daquela mensagem.
-
-#### Invariantes Consolidadas — Streaming e Markdown
-- **Estabilidade em Streaming:** Fuzzing com injeção caractere por caractere de Markdown e código complexo com zero *panics*.
-- **Orçamento de Frame:** Renderização a 60 FPS estáveis mesmo durante streaming contínuo de código com mais de 300 linhas.
-- **Cards Operacionais:** Exibição correta dos estados de início e conclusão de ferramentas capturados do protocolo real.
+#### Consolidated Invariants — Foundation and IPC
+- **Complete Typed Contract:** 100% of real `agy 1.4.7` events mapped without parse failures in unit tests.
+- **Buffer Resilience:** Reading NDJSON payloads up to 16 MB without buffer overflow or backpressure lockups.
+- **Zero Orphan Processes:** Tests verifying that normal exit, pipe error, `SIGINT`, or `kill -9` of Frontal immediately terminate all child subprocesses.
+- **Verified Headless Driver:** Successful execution of a real turn against `agy` and a simulated turn via `.ndjson` fixture.
 
 ---
 
-### 4.4 Editor de Prompt com Tokens Semânticos, Autocomplete e Persistência
-- [x] Buffer de edição multilinha sobre árvore Rope (`ropey`).
-- [x] Primitiva base de camada flutuante / popover overlay com captura prioritária de teclas (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reutilizável no ecossistema modal.
-- [x] Tabela de extmarks para menções semânticas atômicas (`@file`, `/cmd`) com deleção e navegação atômica.
-- [x] Busca assíncrona de arquivos para `@` executada em background sem bloquear o loop de renderização da TUI.
-- [x] Interceptação de pastes volumosos (> 5 linhas): payload armazenado em `HashMap<PasteId, String>` fora do `Rope`, mantendo no buffer apenas o token `[Pasted #id: ~N lines]`.
-- [x] Histórico de entradas navegável e persistência local via `rusqlite` (modo WAL), com schema já estruturado para metadados de sessões.
-- [x] Suporte a clipboard com `arboard` e escape sequence OSC 52 para terminais remotos.
+### 4.2 Core TUI, Conversation Viewport, and 2-Level Cache
+- [x] Clean terminal initialization with `crossterm` and `ratatui`: raw mode, alternate screen, TrueColor, and `EnableBracketedPaste`.
+- [x] Registration of `std::panic::set_hook` for guaranteed terminal restoration (`disable_raw_mode`, `LeaveAlternateScreen`) before aborting.
+- [x] Event loop with decoupled async rendering at 60 FPS debounced.
+- [x] Viewport with history and `Sticky Scroll` state machine (bottom auto-scroll, immediate unanchoring on manual scroll, and re-anchoring when returning to footer).
+- [x] 2-level render cache: Level 1 (immutable semantic AST `MessageBlock`) and Level 2 (`RenderedTurnCache` indexed by `(width, revision)`).
+- [x] Temporary `MinimalInputStub` widget implementation (~40 lines) for basic typing (`String`, `Backspace`, `Enter`), enabling TUI turn testing prior to the advanced editor.
+- [x] Layout and render tests using `ratatui::backend::TestBackend` without requiring an interactive TTY.
 
-#### Invariantes Consolidadas — Editor e Persistência
-- **Integridade de Tokens e Cursor:** Deleção de tokens atômicos e expansão transparente de pastes longos no payload JSON sem divergência de cursor.
-- **Zero Bloqueio no Autocomplete:** Digitação fluida mesmo em workspaces com mais de 10.000 arquivos.
-- **Persistência Concorrente Segura:** Gravação e leitura de histórico no SQLite WAL sem contenção na thread principal do Tokio.
-
----
-
-### 4.5 Abas Multissessão, Diálogos Modais e Ergonomia Avançada
-- [x] Gerenciamento de abas multissessão (`Alt+1` a `Alt+9`) sobre o `SessionManager` unificado.
-- [x] Isolamento de abas em segundo plano: sessões inativas acumulam AST sem processar layout visual (Nível 2).
-- [x] Pilha de diálogos modais flutuantes sobre a primitiva de overlay com backdrop translúcido e foco exclusivo.
-- [x] Modal de alternância de modelos e parâmetros via **hot-respawn** (`--conversation <UUID>`).
-- [x] Paleta de comandos rápida (`Ctrl+P`).
-- [x] Visualizador de diffs integrado baseado nos deltas de ferramentas e inspeção sob demanda.
-- [x] Notificações sensoriais (terminal bell e OSC 9 / OSC 777).
-
-#### Invariantes Consolidadas — Multissessão e Modais
-- **Multissessão Isolada:** 3 sessões simultâneas em streaming sem vazamento de estado visual nem degradação de FPS.
-- **Precedência Modal Estrita:** Modais consom 100% dos eventos de teclado sem vazamento para o editor ou viewport.
-- **Qualidade Rigorosa:** `cargo check`, `cargo clippy -- -D warnings`, `cargo fmt --check` e `cargo test` 100% verdes, sem comentários no código.
+#### Consolidated Invariants — Core TUI and Cache
+- **$O(1)$ Rendering Invariant:** In a conversation with hundreds of messages, consolidated turns register zero layout recomputations on each new token in the active turn.
+- **Deterministic Sticky Scroll:** Automated tests covering auto-scroll, unanchoring on `ScrollUp`, and re-anchoring on `ScrollDown`.
+- **Clean Restoration:** Zero terminal corruption on panic or cancellation.
 
 ---
 
-### 4.6 Polimento de UI/UX, Ergonomia e Alinhamento Visual OpenCode (v0.7.1)
-- [x] **Faixa Colorida Contínua de Usuário:** Bloco de prompt do operador renderizado com preenchimento 100% em largura (`BG_USER_CONTAINER`), destacando a intervenção do usuário do fluxo do modelo.
-- [x] **Simetria Vertical e Indentação:** Indentação uniforme de 3 colunas para blocos de assistente, raciocínio (`thought`), ferramentas e erros, alinhando visualmente a coluna de texto com a margem `" ┃ "` do usuário.
-- [x] **Sumário Discreto de Turno:** Telemetria inline minimalista no rodapé de cada turno finalizado (`▣ <mode> · <model> · <duration> · <tok/s>`), alimentada pelo contrato `TurnMeta`.
-- [x] **Modal `/model` em Tela Única com Slider:** Busca em tempo real com normalização automática de catálogo (`normalize_catalog`) e *slider* horizontal de reasoning effort (`◀ ●──◎──● ▶`) controlado via `Left`/`Right`/`Tab`/`BackTab`.
-- [x] **Rodapé Bipartido Limpo:** Diretório de trabalho atual (`cwd_display`) à esquerda e atalho prioritário (`Ctrl+P: Palette`) à direita, eliminando identificadores hash e atalhos redundantes.
-- [x] **Fidelidade de Extração para o Clipboard:** Remoção precisa e ordenada de prefixos visuais (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`), garantindo cópia íntegra de texto sem resíduos de caracteres de desenho nem corte de letras.
-- [x] **Tema Visual Atlas Crimson:** Paleta obsidiana com acentos carmesim e rubi profundo, incluindo *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
-- [x] **Welcome State Centralizado & Context Sidebar:** Painel de boas-vindas com transição limpa para chat e barra lateral responsiva exibindo métricas de sessão, janela de contexto e tokens.
-- [x] **Popover de Autocompletação em 2 Colunas:** Menu flutuante alinhado com janela deslizante de 8 itens para comandos locais e arquivos.
-- [x] **Componente Genérico `DialogSelect<T>` (Card #19):** Diálogo unificado de seleção com busca multitermo, categorias e navegação ergonômica para `/diff`, `/respawn` e `Ctrl+P`.
-- [x] **Atalhos Readline & Edição Confortável:** Erradicação do `MinimalInputStub`, edição nativa $O(1)$ sobre `ropey` com extmarks atômicos, undo agrupado (`Ctrl+Z`) e navegação estilo Readline (`Ctrl+A`, `Ctrl+U`).
-- [x] **Suíte Unificada de Testes:** 150 testes automatizados em 8 domínios herméticos em `tests/suite.rs` cobrindo layout, fidelidade de clipboard, latência < 2ms em 60 FPS e imunidade a redimensionamento.
+### 4.3 Markdown Streaming, Incremental Highlighting, and Tool Cards
+- [x] Incremental Markdown pipeline over `pulldown-cmark`, tolerant of open code fences and unclosed tables during streaming.
+- [x] Incremental syntax highlighting with `syntect` preserving `(ParseState, HighlightState)` checkpoints per completed line.
+- [x] Dedicated visual cards for tool execution (`running`, `completed`, `error`) displaying parameters and outputs.
+- [x] Collapsible internal reasoning blocks (*thought blocks*) with keyboard/mouse toggling invalidating only Level 2 cache for that message.
+
+#### Consolidated Invariants — Streaming and Markdown
+- **Streaming Stability:** Character-by-character fuzzing injection of complex Markdown and code with zero panics.
+- **Frame Budget:** Stable 60 FPS rendering even during continuous code streaming exceeding 300 lines.
+- **Operational Cards:** Correct display of tool start and completion states captured from the real protocol.
 
 ---
 
-### 4.7 Guardião de Contenção para Comandos Destrutivos e Confirmação Modal (Card #24 - v0.8.0)
-- [x] **Matriz Determinística de Risco (`src/security.rs`):** Avaliação de risco (`DangerAssessment`, `RiskCategory`) cobrindo deleção recursiva (`rm -rf`, `rmdir`), VCS destrutivo (`git reset --hard`, `clean -fd`, `push -f`, `branch -D`), manipulação de disco (`dd`, `mkfs`, `shred`) e SQL destrutivo (`DROP`, `TRUNCATE`), com suporte a flags globais de Git e CLI de bancos (`psql`, `sqlite3`, `mysql`).
-- [x] **Zero Falsos Positivos:** Ignora comandos seguros de leitura (`cat`, `ls`, `grep`, `echo`) e chamadas de ferramentas de leitura/escrita de arquivos (`write_file`, `edit_file`).
-- [x] **Modal de Confirmação (`DangerConfirmationModal`):** Diálogo com borda rubi, largura dinâmica baseada em conteúdo (58–76 colunas) e altura compactada (11–12 linhas), com aprovação via `Enter` e bloqueio via `Esc` ou `Ctrl+C`.
-- [x] **Suspensão de Streaming:** Interceptação imediata no fluxo assíncrono que suspende novos eventos em `suspended_events` até autorização do operador.
-- [x] **Isolamento de Estado:** Sincronização e preservação de estado seguro durante o ciclo de swap de abas (`App` ↔ `TabState`).
+### 4.4 Prompt Editor with Semantic Tokens, Autocomplete, and Persistence
+- [x] Multiline editing buffer over Rope tree (`ropey`).
+- [x] Floating layer / popover overlay base primitive with prioritized key capture (`Up`, `Down`, `Tab`, `Esc`, `Enter`), reusable across the modal ecosystem.
+- [x] Extmark table for atomic semantic mentions (`@file`, `/cmd`) with atomic deletion and navigation.
+- [x] Asynchronous file search for `@` executed in background without blocking the TUI render loop.
+- [x] Interception of bulky pastes (> 5 lines): payload stored in `HashMap<PasteId, String>` outside the `Rope`, retaining only the `[Pasted #id: ~N lines]` token in the buffer.
+- [x] Navigable input history and local persistence via `rusqlite` (WAL mode), with schema already structured for session metadata.
+- [x] Clipboard support via `arboard` and OSC 52 escape sequences for remote terminals.
+
+#### Consolidated Invariants — Editor and Persistence
+- **Token and Cursor Integrity:** Atomic token deletion and transparent expansion of long pastes in JSON payload without cursor divergence.
+- **Zero Blocking in Autocomplete:** Smooth typing even in workspaces with over 10,000 files.
+- **Safe Concurrent Persistence:** History read and write in SQLite WAL without contention on Tokio main thread.
 
 ---
 
-### 4.8 Visual Minimalista, Expansão Interativa e Navegação por Mouse em Modais (Card #25 - In Review)
-- [x] **Sanitização de Ferramentas e Auto-Colapso (`6d41ea6`, `9bc9ac5`):** Limpeza de caracteres de controle de terminal (`\r` e escapes ANSI), auto-colapso ao concluir execução e alternância interativa (accordion) sob clique esquerdo do mouse na linha de comando.
-- [x] **Fila de Staging de Prompts e Barreira de Turno (`b44ed35`, `9bc9ac5`):** Bufferização em `queued_prompts` e `pending_engine_prompts` integrada no ciclo `std::mem::swap` entre `App` e `TabState`, bloqueando concorrência de turnos e despachando automaticamente na conclusão.
-- [x] **Interceptação de Slash Commands Desconhecidos (`9bc9ac5`):** Interceptação na camada local da TUI de comandos iniciando com `/` não mapeados, exibindo bloco de erro imediato sem vazamento para o subprocesso do motor.
-- [x] **Markdown Loose Lists (`src/ui/markdown/parse.rs`):** Buffering de marcadores de lista pendentes para evitar que o fechamento de parágrafos (`TagEnd::Paragraph`) capture prematuramente spans de itens de lista, eliminando marcadores órfãos em linhas isoladas (`d89a013`).
-- [x] **Estilização Minimalista de Thoughts e Ferramentas (`src/ui/cache/format.rs`):** Substituição de badges ruidosos (`[DONE]`, `[RUNNING]`) por marcador circular `●` discreto (verde para concluído, amarelo para em execução e vermelho para erro). Adoção do padrão OpenCode para raciocínio (`+ Thought` / `- Thought`) com borda lateral em `ACCENT_RUBY` (`│ `) e saída indentada (`8979869`).
-- [x] **Limpeza de Margens e Tags Ruidosas (`src/ui/app/render.rs`):** Remoção de tags `[auto]` do título do container de prompt e do rodapé do turno (`▣`), alinhando o fluxo de mensagens e o spinner à esquerda na coluna 0.
-- [x] **Navegação e Seleção com Mouse em Modais (`src/ui/modal/select.rs`, `src/ui/modal/mod.rs`, `src/ui/app/events.rs`):** Suporte a clique de mouse e rolagem no componente genérico `DialogSelect`, permitindo selecionar e disparar ações diretamente com clique esquerdo compensando o deslocamento visual de cabeçalhos de categoria (`[Current Sessions]` e `[Past Sessions]`) (`d80a9a3`).
+### 4.5 Multi-Session Tabs, Modal Dialogs, and Advanced Ergonomics
+- [x] Multi-session tab management (`Alt+1` to `Alt+9`) atop unified `SessionManager`.
+- [x] Background tab isolation: inactive sessions accumulate AST without computing visual layout (Level 2).
+- [x] Floating modal dialog stack atop overlay primitive with translucent backdrop and exclusive focus.
+- [x] Model and parameter switching modal via **hot-respawn** (`--conversation <UUID>`).
+- [x] Fast command palette (`Ctrl+P`).
+- [x] Integrated diff viewer based on tool deltas and on-demand inspection.
+- [x] Sensory notifications (terminal bell and OSC 9 / OSC 777).
+
+#### Consolidated Invariants — Multi-Session and Modals
+- **Isolated Multi-Session:** 3 simultaneous streaming sessions without visual state leakage or FPS degradation.
+- **Strict Modal Precedence:** Modals consume 100% of keyboard events without leaking to editor or viewport.
+- **Rigorous Quality:** `cargo check`, `cargo clippy -- -D warnings`, `cargo fmt --check`, and `cargo test` 100% green, zero comments in code.
 
 ---
 
-### 4.9 Comandos de Produtividade: /new, /quota e /resume com Hidratação Real (Card #22 - v0.9.0)
-- [x] **Comando `/new`:** Abertura de nova aba limpa ou reinicialização de aba atual vazia sem persistência desnecessária.
-- [x] **Comando `/quota`:** Modal de quotas de modelos (`Gemini Models`, `Claude and GPT models`, `Gemini 4 Argon`), dual-limit (semanal e 5 horas), plano e conta, extraído via subprocesso assíncrono one-shot do `agy` com isolamento POSIX, cache TTL de 60s em memória e design alinhado aos padrões do Frontal.
-- [x] **Comando `/resume` com Hidratação Real de Histórico:**
-  - Leitura e hidratação do `RenderCache` a partir de `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` ao retomar uma sessão, eliminando o viewport vazio ou tela de splash persistente.
-  - Preservação do título semântico da sessão (ex.: `"Eae"` em `conversation_summaries.db`), evitando sobrescrita pelo UUID bruto em `tab.title` e no histórico SQLite.
-  - Imutabilidade do timestamp histórico no seletor de sessões, impedindo que seja atualizado indevidamente para "just now" antes do envio de um novo prompt pelo operador.
+### 4.6 UI/UX Polish, Ergonomics, and OpenCode Visual Alignment (v0.7.1)
+- [x] **Continuous Colored User Band:** Operator prompt block rendered with 100% width background fill (`BG_USER_CONTAINER`), separating user input from model output.
+- [x] **Vertical Symmetry and Indentation:** Uniform 3-column indentation for assistant, reasoning (`thought`), tool, and error blocks, visually aligning text columns with user `" ┃ "` margin.
+- [x] **Discreet Turn Summary:** Minimalist inline telemetry at the footer of each completed turn (`▣ <mode> · <model> · <duration> · <tok/s>`), powered by the `TurnMeta` contract.
+- [x] **Single-Screen `/model` Modal with Slider:** Real-time search with automatic catalog normalization (`normalize_catalog`) and horizontal reasoning effort slider (`◀ ●──◎──● ▶`) controlled via `Left`/`Right`/`Tab`/`BackTab`.
+- [x] **Clean Bipartite Footer:** Current working directory (`cwd_display`) on the left and priority shortcut (`Ctrl+P: Palette`) on the right, eliminating hash identifiers and redundant shortcuts.
+- [x] **Clipboard Extraction Fidelity:** Precise and ordered removal of visual prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`), guaranteeing clean text copy without box-drawing residue or trimmed characters.
+- [x] **Atlas Crimson Visual Theme:** Obsidian palette with crimson and deep ruby accents, including *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
+- [x] **Centralized Welcome State & Context Sidebar:** Welcome panel with clean transition to chat and responsive sidebar displaying session metrics, context window, and tokens.
+- [x] **2-Column Autocomplete Popover:** Aligned floating menu with 8-item sliding window for local commands and files.
+- [x] **Generic Component `DialogSelect<T>` (Card #19):** Unified selection dialog with multi-term search, categories, and ergonomic navigation for `/diff`, `/respawn`, and `Ctrl+P`.
+- [x] **Readline Shortcuts & Comfortable Editing:** Eradication of `MinimalInputStub`, native $O(1)$ editing on `ropey` with atomic extmarks, grouped undo (`Ctrl+Z`), and Readline-style navigation (`Ctrl+A`, `Ctrl+U`).
+- [x] **Unified Test Suite:** 150 automated tests across 8 hermetic domains in `tests/suite.rs` covering layout, clipboard fidelity, latency < 2ms at 60 FPS, and resize resilience.
 
 ---
 
-### 4.10 Telemetria de Contexto, Gauge Semafórico e Compactação (/compact) (Cards #26 e #28 - Backlog)
-- [ ] **Telemetria de Contexto na Sidebar e Rodapé (Card #26):** Resolução dinâmica de limites por modelo, margem de saturação e retenção de métricas no streaming.
-- [ ] **Compactação Assíncrona de Contexto (/compact - Card #28):** Orquestração assíncrona com hot-respawn sem perda de UUID, semáforo visual de latência e clamping defensivo de saídas de ferramentas no `RenderCache`.
+### 4.7 Containment Guardian for Destructive Commands and Modal Confirmation (Card #24 - v0.8.0)
+- [x] **Deterministic Risk Matrix (`src/security.rs`):** Risk assessment (`DangerAssessment`, `RiskCategory`) covering recursive deletion (`rm -rf`, `rmdir`), destructive VCS (`git reset --hard`, `clean -fd`, `push -f`, `branch -D`), disk manipulation (`dd`, `mkfs`, `shred`), and destructive SQL (`DROP`, `TRUNCATE`), with support for Git global flags and database CLIs (`psql`, `sqlite3`, `mysql`).
+- [x] **Zero False Positives:** Ignores safe read commands (`cat`, `ls`, `grep`, `echo`) and file read/write tool calls (`write_file`, `edit_file`).
+- [x] **Confirmation Modal (`DangerConfirmationModal`):** Ruby-bordered dialog with content-based dynamic width (58–76 columns) and compact height (11–12 lines), with approval via `Enter` and blocking via `Esc` or `Ctrl+C`.
+- [x] **Streaming Suspension:** Immediate interception in the async stream suspending incoming events in `suspended_events` until operator authorization.
+- [x] **State Isolation:** Safe state synchronization and preservation during tab swapping cycle (`App` ↔ `TabState`).
 
 ---
 
-## 5. Especificações de Recursos Futuros (RFCs & Extensibilidade)
+### 4.8 Minimalist Visuals, Interactive Expansion, and Mouse Navigation in Modals (Card #25 - In Review)
+- [x] **Tool Sanitization and Auto-Collapse (`6d41ea6`, `9bc9ac5`):** Stripping of terminal control characters (`\r` and ANSI escapes), auto-collapsing upon execution completion, and interactive accordion toggle on left mouse click on the command line.
+- [x] **Prompt Staging Queue and Turn Barrier (`b44ed35`, `9bc9ac5`):** Buffering in `queued_prompts` and `pending_engine_prompts` integrated into `std::mem::swap` cycle between `App` and `TabState`, blocking concurrent turns and dispatching automatically on completion.
+- [x] **Unknown Slash Command Interception (`9bc9ac5`):** Interception at local TUI layer for unmapped commands starting with `/`, displaying an immediate error block without leaking to the engine subprocess.
+- [x] **Markdown Loose Lists (`src/ui/markdown/parse.rs`):** Buffering of pending list markers to prevent paragraph closure (`TagEnd::Paragraph`) from prematurely capturing list item spans, eliminating orphan markers on isolated lines (`d89a013`).
+- [x] **Minimalist Styling of Thoughts and Tools (`src/ui/cache/format.rs`):** Replacement of noisy badges (`[DONE]`, `[RUNNING]`) with a discreet circular marker `●` (green for completed, yellow for running, red for error). Adoption of OpenCode pattern for reasoning (`+ Thought` / `- Thought`) with lateral border in `ACCENT_RUBY` (`│ `) and indented output (`8979869`).
+- [x] **Margin and Noisy Tag Cleanup (`src/ui/app/render.rs`):** Removal of `[auto]` tags from prompt container title and turn footer (`▣`), aligning message stream and spinner to column 0 on the left.
+- [x] **Modal Mouse Navigation and Selection (`src/ui/modal/select.rs`, `src/ui/modal/mod.rs`, `src/ui/app/events.rs`):** Mouse click and scroll support in generic `DialogSelect`, allowing direct selection and action triggering with left click while compensating visual offset of category headers (`[Current Sessions]` and `[Past Sessions]`) (`d80a9a3`).
 
-### A. Roteamento de Modelos Específicos para Subagentes (Process-Level Agent Routing)
+---
 
-#### 1. Diagnóstico e Limitação do Mecanismo Atual (`agy`)
-No Antigravity CLI original, o disparo de subagentes é bloqueado em quatro tiers abstratos:
-- O schema da ferramenta `invoke_subagent` valida estritamente o enum: `["inherit", "flash_lite", "flash", "pro"]`.
-- O binário Go rejeita explicitamente qualquer identificador livre com o erro interno:
+### 4.9 Productivity Commands: /new, /quota, and /resume with Real Hydration (Card #22 - v0.9.0)
+- [x] **`/new` Command:** Opening a clean new tab or reinitializing current empty tab without unnecessary persistence.
+- [x] **`/quota` Command:** Model quota modal (`Gemini Models`, `Claude and GPT models`, `Gemini 4 Argon`), dual-limit (weekly and 5 hours), plan and account, extracted via one-shot async `agy` subprocess with POSIX isolation, 60s in-memory TTL cache, and design aligned with Frontal standards.
+- [x] **`/resume` Command with Real History Hydration:**
+  - Reading and hydrating `RenderCache` from `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` when resuming a session, eliminating empty viewport or persistent splash screen.
+  - Preserving semantic session title (e.g., `"Eae"` in `conversation_summaries.db`), avoiding overwrite by raw UUID in `tab.title` and SQLite history.
+  - Immutability of historical timestamp in session selector, preventing inappropriate update to "just now" before operator submits a new prompt.
+
+---
+
+### 4.10 Context Telemetry, Semaphoric Gauge, and Compaction (/compact) (Cards #26 and #28 - Backlog)
+- [ ] **Context Telemetry in Sidebar and Footer (Card #26):** Dynamic limit resolution per model, saturation margin, and metric retention across streaming.
+- [ ] **Asynchronous Context Compaction (/compact - Card #28):** Asynchronous orchestration with hot-respawn preserving UUID, visual latency semaphore, and defensive clamping of tool outputs in `RenderCache`.
+
+---
+
+## 5. Future Feature Specifications (RFCs & Extensibility)
+
+### A. Process-Level Agent Routing for Subagents
+
+#### 1. Diagnosis and Limitation of Current Mechanism (`agy`)
+In the original Antigravity CLI, subagent spawning is locked to four abstract tiers:
+- The `invoke_subagent` tool schema strictly validates the enum: `["inherit", "flash_lite", "flash", "pro"]`.
+- The Go binary explicitly rejects any custom identifier with the internal error:
   `agent: model must be 'inherit', 'flash_lite', 'flash', or 'pro', got %q`.
-- Isso impede que o operador ou o agente escolham modelos específicos disponíveis no ecossistema (por exemplo, `claude-sonnet-5-5-high`, `gemini-3.8-flash-high`, ou checkpoints específicos listados por `agy models`).
+- This prevents the operator or agent from selecting specific models available in the ecosystem (e.g., `claude-sonnet-5-5-high`, `gemini-3.8-flash-high`, or specific checkpoints listed by `agy models`).
 
-#### 2. Arquitetura da Solução no Frontal (Rust Harness)
-Como o binário Go do `agy` processa chamadas de ferramentas internamente e rejeita modelos fora de `["inherit", "flash_lite", "flash", "pro"]` antes que qualquer IPC atinja o harness, a interceptação transparente da tool `invoke_subagent` interna não é viável. A solução do Frontal utiliza duas vias determinísticas e desacopladas:
+#### 2. Solution Architecture in Frontal (Rust Harness)
+Because the `agy` Go binary processes tool calls internally and rejects models outside `["inherit", "flash_lite", "flash", "pro"]` before any IPC reaches the harness, transparent interception of the internal `invoke_subagent` tool is not feasible. Frontal's solution employs two deterministic and decoupled paths:
 
-1. **Despacho Direto via Interface do Frontal (UI & Prompt Triggers)**:
-   - O operador ou atalhos na TUI invocam subagentes explicitamente via menções no prompt (ex.: `@researcher <tarefa>` ou `/agent researcher <tarefa>`).
-   - O Frontal (`SubprocessSupervisor`) instancia um processo filho via `tokio::process::Command` executando `agy --input-format stream-json --output-format stream-json --model <profile.model> --mode <profile.mode> --effort <profile.effort>`.
-   - A saída NDJSON do subagente é roteada para uma aba em segundo plano ou painel de tarefas no Frontal, e seu resultado final pode ser injetado de volta no contexto do turno principal.
+1. **Direct Dispatch via Frontal Interface (UI & Prompt Triggers)**:
+   - The operator or TUI shortcuts invoke subagents explicitly via prompt mentions (e.g., `@researcher <task>` or `/agent researcher <task>`).
+   - Frontal (`SubprocessSupervisor`) spawns a child process via `tokio::process::Command` executing `agy --input-format stream-json --output-format stream-json --model <profile.model> --mode <profile.mode> --effort <profile.effort>`.
+   - The NDJSON output from the subagent is routed to a background tab or task pane in Frontal, and its final result can be injected back into the main turn context.
 
-2. **Servidor MCP Local do Frontal (`frontal_delegate`)**:
-   - O Frontal expõe um servidor MCP local leve via pipes stdio, registrado na configuração do `agy` (`agy mcp add frontal stdio ...`).
-   - Esse MCP expõe a ferramenta `delegate_agent(role: string, prompt: string)`.
-   - Quando o LLM orquestrador decide delegar trabalho, ele invoca a ferramenta MCP do Frontal (em vez do `invoke_subagent` nativo do `agy`), permitindo o roteamento dinâmico para os perfis configurados no `.frontal/agents.toml`.
+2. **Local Frontal MCP Server (`frontal_delegate`)**:
+   - Frontal exposes a lightweight local MCP server via stdio pipes, registered in `agy`'s configuration (`agy mcp add frontal stdio ...`).
+   - This MCP exposes the tool `delegate_agent(role: string, prompt: string)`.
+   - When the orchestrator LLM decides to delegate work, it invokes Frontal's MCP tool (instead of `agy`'s native `invoke_subagent`), enabling dynamic routing to profiles configured in `.frontal/agents.toml`.
 
-2. **Perfis Declarativos de Agentes (`.frontal/agents.toml`)**:
-   O Frontal permitirá configurar perfis de agentes no repositório (`./.frontal/agents.toml`) ou globalmente (`~/.frontal/agents.toml`):
+3. **Declarative Agent Profiles (`.frontal/agents.toml`)**:
+   Frontal will allow configuring agent profiles in the repository (`./.frontal/agents.toml`) or globally (`~/.frontal/agents.toml`):
    ```toml
    [agents.researcher]
    model = "gemini-3.8-flash-high"
    effort = "medium"
    mode = "plan"
-   description = "Exploração rápida e leitura de código"
+   description = "Fast code exploration and reading"
 
    [agents.reviewer]
    model = "claude-sonnet-5-5-high"
    effort = "high"
-   description = "Revisão rigorosa de código e testes adversariais"
+   description = "Rigorous code review and adversarial tests"
 
    [agents.fast-linter]
    model = "gemini-3.8-flash-low"
    effort = "low"
-   description = "Validação pontual de lint e tipagem"
+   description = "Targeted lint and typing validation"
    ```
 
-3. **Salvaguardas de Engenharia Obrigatórias**:
-   - **Controle de Concorrência (`tokio::sync::Semaphore`)**: Cada instância de subprocesso consome memória (~50–150 MB). O harness limitará execuções concorrentes a um teto seguro (ex: 2 a 4 subagentes simultâneos).
-   - **Prevenção de Processos Zumbis**: Aplicação de `PR_SET_PDEATHSIG` (Linux) e grupos de processo POSIX (`setpgid`/`killpg`) para garantir que o encerramento do Frontal finalize todos os subagentes filhos imediatamente.
-   - **Isolamento de Estado**: Cada subagente operará sob um ID de conversa dedicado para evitar conflitos de gravação concorrente no SQLite (`conversation_summaries.db`). Subagentes paralelos devem rodar em modo somente leitura (`--mode plan`), reservando modificações de arquivos para turnos serializados.
+4. **Mandatory Engineering Safeguards**:
+   - **Concurrency Control (`tokio::sync::Semaphore`)**: Each subprocess instance consumes memory (~50–150 MB). The harness will limit concurrent executions to a safe ceiling (e.g., 2 to 4 simultaneous subagents).
+   - **Zombie Process Prevention**: Application of `PR_SET_PDEATHSIG` (Linux) and POSIX process groups (`setpgid`/`killpg`) to ensure Frontal termination immediately terminates all child subagents.
+   - **State Isolation**: Each subagent will operate under a dedicated conversation ID to avoid concurrent write conflicts in SQLite (`conversation_summaries.db`). Parallel subagents must run in read-only mode (`--mode plan`), reserving file modifications for serialized turns.
 
 ---
 
-### B. Refinamentos de UX, Renderização e Ergonomia Visual Consolidados
+### B. Consolidated UX, Rendering, and Visual Ergonomics Refinements
 
-Com base nos testes visuais empíricos no terminal real, os seguintes 5 pontos foram catalogados e consolidados na interface:
+Based on empirical visual tests in the real terminal, the following 5 points were cataloged and consolidated in the interface:
 
-#### 1. Indicador de Processamento / Pensamento no Escopo de Saída (Inline Spinner / Status Card) [CONSOLIDADO]
-- **Problema Observado:** Durante o intervalo entre o envio do prompt pelo operador e a chegada do primeiro token de resposta (ou durante o raciocínio interno do modelo), o feedback `"Thinking..."` / `"Streaming..."` era exibido apenas na barra inferior de status. O corpo do chat permanecia estático sem retorno imediato no campo de visão natural do operador.
-- **Solução Implementada:** Spinner animado inline (`ACCENT_HIGHLIGHT`) e indicador de turno ativo no rodapé do fluxo de mensagens integrado ao `App::render`.
+#### 1. Processing / Thought Indicator in Output Scope (Inline Spinner / Status Card) [CONSOLIDATED]
+- **Observed Problem:** During the interval between the operator submitting the prompt and the arrival of the first response token (or during model internal reasoning), `"Thinking..."` / `"Streaming..."` feedback was displayed only on the bottom status bar. The chat body remained static without immediate feedback in the operator's natural field of view.
+- **Implemented Solution:** Inline animated spinner (`ACCENT_HIGHLIGHT`) and active turn indicator at the footer of the message stream integrated into `App::render`.
 
-#### 2. Investigação da Emissão de Tokens de Raciocínio (`thought`) no `stream-json` do `agy` [CONSOLIDADO COM FALLBACK]
-- **Problema Observado:** Mesmo com a flag `--effort high` e prompts solicitando raciocínio explícito, o binário nativo `agy` pode omitir deltas `thought` no evento `step_update` do protocolo NDJSON.
-- **Solução Implementada:** Parser e RenderCache suportam nativamente blocos colapsáveis de raciocínio, mantendo fallback de exibição graciosa quando o motor emite diretamente a resposta consolidada.
+#### 2. Investigation of Reasoning Token (`thought`) Emission in `agy`'s `stream-json` [CONSOLIDATED WITH FALLBACK]
+- **Observed Problem:** Even with `--effort high` and prompts requesting explicit reasoning, the native `agy` binary may omit `thought` deltas in the NDJSON protocol `step_update` event.
+- **Implemented Solution:** Parser and RenderCache natively support collapsible reasoning blocks, maintaining graceful fallback display when the engine emits the consolidated response directly.
 
-#### 3. Renderização Limpa de Markdown para Seleção e Cópia (Remoção de `#`, `##`, `###` Literais) [CONSOLIDADO]
-- **Problema Observado:** O renderer de Markdown prefixava visualmente os cabeçalhos com marcadores `#`, `##` e `###`. Ao selecionar e copiar o texto diretamente pelo emulador de terminal, esses marcadores eram copiados junto.
-- **Solução Implementada:** Cabeçalhos estilizam visualmente com peso tipográfico e cores (`BOLD`, cor de acento) e padding vertical, eliminando `#` literais da árvore de renderização.
+#### 3. Clean Markdown Rendering for Selection and Copying (Removal of Literal `#`, `##`, `###`) [CONSOLIDATED]
+- **Observed Problem:** The Markdown renderer visually prefixed headings with `#`, `##`, and `###` markers. When selecting and copying text directly via the terminal emulator, these markers were copied along.
+- **Implemented Solution:** Headings are styled visually with typographic weight and color (`BOLD`, accent color) and vertical padding, eliminating literal `#` markers from the render tree.
 
-#### 4. Ancoragem e Alinhamento Natural do Viewport (Chat Muito Abaixo e Quebra de Cópia) [CONSOLIDADO]
-- **Problema Observado:** O fluxo de conversa colava à base inferior da tela mesmo para respostas de poucas linhas, distorcendo seleção e rolagem.
-- **Solução Implementada:** Alinhamento adaptativo no viewport: `Top-Aligned` quando o volume de linhas for menor que a altura visível, ativando sticky scroll ancorado na base apenas quando o conteúdo exceder a tela.
+#### 4. Natural Viewport Anchoring and Alignment (Chat Too Low and Copy Breakage) [CONSOLIDATED]
+- **Observed Problem:** The conversation stream stuck to the bottom of the screen even for short multi-line responses, distorting selection and scrolling.
+- **Implemented Solution:** Adaptive viewport alignment: `Top-Aligned` when line count is smaller than visible height, activating bottom-anchored sticky scroll only when content exceeds screen height.
 
-#### 5. Espaçamento e Ergonomia Visual (Respiro entre Chat, Barra de Status e Input) [CONSOLIDADO]
-- **Problema Observado:** A última linha da conversa encostava diretamente na barra de status e caixa de digitação, sem respiro visual.
-- **Solução Implementada:** Margens verticais e layout bipartido no Ratatui com respiro e layout ergonômico OpenCode.
+#### 5. Spacing and Visual Ergonomics (Breathing Room Between Chat, Status Bar, and Input) [CONSOLIDATED]
+- **Observed Problem:** The last line of the conversation abutted directly against the status bar and input box without visual breathing room.
+- **Implemented Solution:** Vertical margins and bipartite layout in Ratatui with breathing room and OpenCode ergonomic layout.
 
 ---
 
-### C. Suporte Multi-Backend: Integração com OpenCode e Isolamento Estrito do Agy (Card #27 - Backlog)
+### C. Multi-Backend Support: OpenCode Integration and Strict Agy Isolation (Card #27 - Backlog)
 
-#### 1. Visão Geral e Motivação
-- **Objetivo:** Permitir que o Frontal opere como harness TUI tanto para o Antigravity (`agy`) quanto para o OpenCode, viabilizando o uso de múltiplos provedores (Anthropic Claude, OpenAI, DeepSeek, etc.) e credenciais já configuradas no ambiente OpenCode.
-- **Premissa Inegociável:** Manter o backend padrão do `agy` 100% isolado, intacto e sem camadas intermediárias que gerem regressões ou risco de detecção/bloqueio pelo Google.
-- **Status do Card:** Backlog / Especificação Preliminar (a ser refinado após a conclusão dos cards ativos e consolidação das branches correntes).
+#### 1. Overview and Motivation
+- **Objective:** Allow Frontal to operate as a TUI harness for both Antigravity (`agy`) and OpenCode, enabling the use of multiple providers (Anthropic Claude, OpenAI, DeepSeek, etc.) and credentials already configured in the OpenCode environment.
+- **Non-Negotiable Premise:** Keep the default `agy` backend 100% isolated, intact, and free of intermediate layers that introduce regressions or risk of detection/blocking by Google.
+- **Card Status:** Backlog / Preliminary Specification (to be refined after completing active cards and consolidating current branches).
 
-#### 2. Funcionalidades Principais Planejadas
-- **Abstração Desacoplada de Motores (`SessionEngine`):**
-  - Módulos de motor completamente independentes (`AgyEngine` e `OpenCodeEngine`), compartilhando apenas o canal interno de despacho `mpsc::Sender<SessionEnvelope>`.
-- **Execução Sob Demanda (*Lazy Spawning*):**
-  - Instanciação de processos do OpenCode exclusivamente quando a aba configurada exigir, com encerramento de grupo de processos (`killpg`) ao fechar a sessão.
-- **Tradução e Streaming de Protocolo:**
-  - Conversão dos eventos de saída do OpenCode para a tipagem canônica `StreamEvent` consumida pelo Frontal.
-- **Seleção Dinâmica de Modelos (`/model`):**
-  - Apresentação de modelos em formato `<provider>/<model>` específicos do OpenCode sem corromper configurações ou flags do `agy`.
-- **Governança Automatizada de Upstream:**
-  - Workflow no GitHub Actions para monitoramento de novas releases estáveis do OpenCode e abertura automática de issues de acompanhamento.
+#### 2. Key Planned Features
+- **Decoupled Engine Abstraction (`SessionEngine`):**
+  - Completely independent engine modules (`AgyEngine` and `OpenCodeEngine`), sharing only the internal dispatch channel `mpsc::Sender<SessionEnvelope>`.
+- **On-Demand Spawning (*Lazy Spawning*):**
+  - Spawning OpenCode processes exclusively when required by the configured tab, with process group termination (`killpg`) upon session closure.
+- **Protocol Translation and Streaming:**
+  - Translating OpenCode output events into the canonical `StreamEvent` typing consumed by Frontal.
+- **Dynamic Model Selection (`/model`):**
+  - Presenting models in OpenCode-specific `<provider>/<model>` format without corrupting `agy` configurations or flags.
+- **Automated Upstream Governance:**
+  - GitHub Actions workflow to monitor new stable OpenCode releases and automatically open tracking issues.
 
-#### 3. Requisitos Arquiteturais e Mitigações Críticas (Diretrizes do Advisor)
-- **Segurança e Permissões sem Deadlock:**
-  - Injeção obrigatória de permissões pré-configuradas no ambiente do subprocesso OpenCode (`OPENCODE_PERMISSION`) para evitar bloqueios interativos no backend Effect-TS.
-  - Congelamento físico do processo via `SIGSTOP`/`SIGCONT` para ferramentas perigosas detectadas pelo Guardião de Segurança.
-- **Adequação ao Ciclo de Vida do Subprocesso:**
-  - Tratamento da semântica de processo por turno (evitando `BrokenPipe` em `stdin`).
-- **Mapeamento Monotônico no RenderCache:**
-  - Tabela interna de tradução de `callID` (strings alfanuméricas) para `step_index: u64` para impedir duplicação visual de cards de ferramentas.
-- **Particionamento Estrito de Configuração e Histórico:**
-  - Isolamento de chaves no `config.toml`, desativação de `strip_effort_suffix` para modelos externos e coluna discriminadora `backend` no `history.db` para não poluir o banco do Antigravity.
-
+#### 3. Architectural Requirements and Critical Mitigations (Advisor Guidelines)
+- **Security and Deadlock-Free Permissions:**
+  - Mandatory injection of pre-configured permissions into the OpenCode subprocess environment (`OPENCODE_PERMISSION`) to avoid interactive blocking in the Effect-TS backend.
+  - Physical process freezing via `SIGSTOP`/`SIGCONT` for dangerous tools detected by the Security Guardian.
+- **Subprocess Lifecycle Adaptation:**
+  - Handling per-turn process semantics (avoiding `BrokenPipe` on `stdin`).
+- **Monotonic Mapping in RenderCache:**
+  - Internal translation table from `callID` (alphanumeric strings) to `step_index: u64` to prevent visual duplication of tool cards.
+- **Strict Partitioning of Configuration and History:**
+  - Key isolation in `config.toml`, disabling `strip_effort_suffix` for external models, and discriminator `backend` column in `history.db` to avoid polluting the Antigravity database.

@@ -1,101 +1,101 @@
-# Especificação Técnica: Arquitetura Geral do OpenCode
+# Technical Specification: OpenCode General Architecture
 
-Documento técnico de especificação arquitetural, estrutura interna e modelo operacional do **OpenCode** (`github.com/anomalyco/opencode`), obtido via análise estática do código-fonte e documentação formal de domínio (`CONTEXT.md`).
+Technical specification document covering the architectural design, internal structure, and operational model of **OpenCode** (`github.com/anomalyco/opencode`), obtained via static code analysis and formal domain documentation (`CONTEXT.md`).
 
 ---
 
-## 1. Identificação e Metadados do Sistema
+## 1. System Identification and Metadata
 
-| Atributo | Definição Técnica |
+| Attribute | Technical Definition |
 | :--- | :--- |
-| **Repositório** | `https://github.com/anomalyco/opencode` |
-| **Licença** | MIT |
-| **Gerenciador / Runtime** | Bun (`bun@1.3.14`) sob Turborepo (`turbo@2.10.2`) |
-| **Linguagem Base** | TypeScript 5.8+ (compilação e typechecking via `tsgo` / `@typescript/native-preview`) |
-| **Paradigma Operacional** | Programação Funcional Orientada a Efeitos com **Effect-TS** (`effect@4.0.0-beta.83`) |
-| **Camada de Dados / ORM** | **Drizzle ORM** (`drizzle-orm@1.0.0-rc.2`) sobre **SQLite** (`@effect/sql-sqlite-bun`) |
-| **Framework de TUI** | **OpenTUI** (`@opentui/core`, `@opentui/solid`, `@opentui/keymap`) + **SolidJS** (`solid-js@1.9.10`) |
-| **Motor de Modelos (LLM)** | **Vercel AI SDK** (`ai@6.0.168`) estendido por adaptadores proprietários em `@opencode-ai/llm` |
-| **Linters e Validação** | Oxlint (`oxlint@1.60.0`), Prettier (`3.6.2`) |
+| **Repository** | `https://github.com/anomalyco/opencode` |
+| **License** | MIT |
+| **Package Manager / Runtime** | Bun (`bun@1.3.14`) under Turborepo (`turbo@2.10.2`) |
+| **Base Language** | TypeScript 5.8+ (compilation and typechecking via `tsgo` / `@typescript/native-preview`) |
+| **Operational Paradigm** | Functional Effect-Oriented Programming with **Effect-TS** (`effect@4.0.0-beta.83`) |
+| **Data Layer / ORM** | **Drizzle ORM** (`drizzle-orm@1.0.0-rc.2`) over **SQLite** (`@effect/sql-sqlite-bun`) |
+| **TUI Framework** | **OpenTUI** (`@opentui/core`, `@opentui/solid`, `@opentui/keymap`) + **SolidJS** (`solid-js@1.9.10`) |
+| **Model Engine (LLM)** | **Vercel AI SDK** (`ai@6.0.168`) extended by proprietary adapters in `@opencode-ai/llm` |
+| **Linters & Validation** | Oxlint (`oxlint@1.60.0`), Prettier (`3.6.2`) |
 
-O OpenCode é um harness agêntico de desenvolvimento projetado sob uma separação estrita entre o motor de execução (Core/Server) e as superfícies de interação (TUI, CLI, Web, Desktop, Extensões de IDE).
+OpenCode is a development agentic harness engineered under strict separation between the execution engine (Core/Server) and interaction surfaces (TUI, CLI, Web, Desktop, IDE Extensions).
 
 ---
 
-## 2. Topologia do Monorepo e Divisão de Pacotes
+## 2. Monorepo Topology and Package Breakdown
 
-O código-fonte é organizado em um monorepo modular composto por 34 pacotes em `packages/`, com responsabilidades desacopladas:
+The source code is organized as a modular monorepo composed of 34 packages in `packages/`, with decoupled responsibilities:
 
-```
+```text
 packages/
-├── opencode/                  # Ponto de entrada CLI, orquestração de processos e worker thread
-├── core/                      # Motor agêntico central, ciclo de contexto, banco e ferramentas
-├── tui/                       # Interface de terminal (TUI) em OpenTUI e SolidJS
-├── server/                    # Servidor HTTP/SSE headless baseado em Effect HTTP
-├── client/                    # Clientes de rede tipados (Promise e Effect API)
-├── protocol/                  # Contrato canônico de endpoints, rotas e payloads
-├── schema/                    # Schemas estruturais Effect Schema (Schema.Struct)
-├── llm/                       # Abstração de provedores LLM, streaming e cache de prompt
-├── codemode/                  # Execução segura de código isolado sobre ferramentas tipadas
-├── effect-drizzle-sqlite/     # Adaptador de persistência integrando Effect-TS e Drizzle ORM
-├── effect-sqlite-node/        # Driver SQLite para ambiente Node
-├── plugin/                    # SDK de plugins e host de extensibilidade
-├── enterprise/                # Módulos corporativos e autenticação avançada
-├── stats/                     # Métricas e telemetria de uso
-├── desktop/                   # Aplicação desktop (Tauri/Electron)
-├── app/ & web/                # Interface visual web
-└── sdks/ & sdk-next/          # SDKs de consumo para desenvolvedores terceiros
+├── opencode/                  - CLI entry point, process orchestration, and worker thread
+├── core/                      - Core agentic engine, context lifecycle, database, and tools
+├── tui/                       - Terminal user interface (TUI) in OpenTUI and SolidJS
+├── server/                    - Headless HTTP/SSE server based on Effect HTTP
+├── client/                    - Typed network clients (Promise and Effect API)
+├── protocol/                  - Canonical contract of endpoints, routes, and payloads
+├── schema/                    - Structural schemas via Effect Schema (Schema.Struct)
+├── llm/                       - LLM provider abstraction, streaming, and prompt caching
+├── codemode/                  - Secure execution of isolated code over typed tools
+├── effect-drizzle-sqlite/     - Persistence adapter integrating Effect-TS and Drizzle ORM
+├── effect-sqlite-node/        - SQLite driver for Node environments
+├── plugin/                    - Plugin SDK and extensibility host
+├── enterprise/                - Enterprise modules and advanced authentication
+├── stats/                     - Usage metrics and telemetry
+├── desktop/                   - Desktop application (Tauri/Electron)
+├── app/ & web/                - Web visual interface
+└── sdks/ & sdk-next/          - Third-party developer consumer SDKs
 ```
 
-### Detalhamento dos Pacotes Principais
+### Detailed Breakdown of Core Packages
 
 #### A. `packages/opencode`
-- Atua como binário principal (`bin/opencode`) e CLI unificada via `yargs`.
-- Gerencia o ciclo de vida dos processos, flags de inicialização, pooling de threads e heap snapshots.
-- Contém os subcomandos operacionais:
-  - `$0 [project]` (TuiThreadCommand): Inicia a interface TUI completa interativa via Worker Thread.
-  - `run`: Execução não-interativa pontual ou modo minimalista linear (`--mini`).
-  - `serve`: Sobe o servidor HTTP/SSE headless permanente para acesso remoto ou de IDEs.
-  - `attach <url>`: Conecta a interface TUI local a uma instância remota do servidor.
-  - `mcp`: Gerenciamento e testes de servidores Model Context Protocol.
-  - `acp`: Servidor compatível com o Agent Client Protocol.
+- Acts as the primary binary (`bin/opencode`) and unified CLI via `yargs`.
+- Manages process lifecycles, startup flags, thread pooling, and heap snapshots.
+- Contains operational subcommands:
+  - `$0 [project]` (TuiThreadCommand): Launches the full interactive TUI interface via Worker Thread.
+  - `run`: One-off non-interactive execution or minimalist linear mode (`--mini`).
+  - `serve`: Launches the persistent headless HTTP/SSE server for remote or IDE access.
+  - `attach <url>`: Connects the local TUI interface to a remote server instance.
+  - `mcp`: Management and tests of Model Context Protocol servers.
+  - `acp`: Agent Client Protocol compliant server.
 
 #### B. `packages/core`
-- Núcleo de regras de negócio, persistência, autorização e orquestração agêntica.
-- Implementa o modelo de contexto unificado (`System Context`, `Context Epoch`, `Safe Provider-Turn Boundary`).
-- Fornece o `ToolRegistry` centralizado, com bounding e truncamento de saídas de ferramentas.
-- Fornece o `Database.Service` (SQLite WAL + Drizzle) e gerencia migrações automáticas.
-- Gerencia subprocessos de terminal interativo (`pty.ts`), isolamento de worktrees e Git.
+- Core business rules, persistence, authorization, and agentic orchestration.
+- Implements the unified context model (`System Context`, `Context Epoch`, `Safe Provider-Turn Boundary`).
+- Provides the centralized `ToolRegistry`, with output bounding and truncation.
+- Provides `Database.Service` (SQLite WAL + Drizzle) and manages automatic migrations.
+- Manages interactive terminal subprocesses (`pty.ts`), worktree isolation, and Git.
 
 #### C. `packages/tui`
-- Interface de usuário em terminal construída com **SolidJS** e primitivas de renderização do **OpenTUI**.
-- Utiliza árvore de componentes JSX reativos (`<box>`, `<text>`, `<input>`) com layout baseado em Flexbox para terminal.
-- Gerencia roteamento de telas (`Home`, `Session`), paleta de comandos (`CommandPaletteDialog`), lista de sessões (`DialogSessionList`), seleção de modelos e streaming com destaque de sintaxe Shiki (`shiki@4.2.0`).
+- Terminal user interface built with **SolidJS** and **OpenTUI** rendering primitives.
+- Uses a reactive JSX component tree (`<box>`, `<text>`, `<input>`) with Flexbox layout for terminal.
+- Manages screen routing (`Home`, `Session`), command palette (`CommandPaletteDialog`), session list (`DialogSessionList`), model selection, and streaming with Shiki syntax highlighting (`shiki@4.2.0`).
 
 #### D. `packages/server`
-- Servidor headless que implementa a especificação `OpenCodeHttpApi` através de Effect HTTP e Hono.
-- Fornece suporte tanto a conexões TCP tradicionais (HTTP/REST e SSE) quanto a transporte em memória (`in-memory fetch`) para consumo sem socket de rede local.
-- Fornece endpoints para controle de instâncias, execução de prompts, streaming de eventos e streaming bidirecional de PTYs.
+- Headless server implementing the `OpenCodeHttpApi` specification via Effect HTTP and Hono.
+- Provides support for both traditional TCP connections (HTTP/REST and SSE) and in-memory transport (`in-memory fetch`) for zero-local-network-socket consumption.
+- Provides endpoints for instance control, prompt execution, event streaming, and bidirectional PTY streaming.
 
-#### E. `packages/schema` e `packages/protocol`
-- Camadas puras de contrato sem dependências pesadas de banco de dados, provedores ou runtime de execução.
-- `packages/schema`: Define os dados fundamentais através de `Schema.Struct` (`Agent`, `Session`, `Message`, `Part`, `Event`, `Permission`, `Pty`).
-- `packages/protocol`: Mapeia endpoints, rotas, códigos de erro e estruturas de envelope de rede (`Page`, `SessionApi`, `PtyApi`).
+#### E. `packages/schema` and `packages/protocol`
+- Pure contract layers without heavy database, provider, or execution runtime dependencies.
+- `packages/schema`: Defines fundamental data structures via `Schema.Struct` (`Agent`, `Session`, `Message`, `Part`, `Event`, `Permission`, `Pty`).
+- `packages/protocol`: Maps endpoints, routes, error codes, and network envelope structures (`Page`, `SessionApi`, `PtyApi`).
 
 #### F. `packages/client`
-- Biblioteca de cliente gerada automaticamente a partir da especificação `HttpApi`.
-- Exportação `/` (raiz): Cliente assíncrono baseado em Promises puras (zero dependência de Effect), voltado para consumidores externos.
-- Exportação `/effect`: Cliente nativo em Effect-TS com tipagem funcional de erros e streaming direto via `Stream`.
+- Client library generated automatically from the `HttpApi` specification.
+- `/` export (root): Pure Promise-based async client (zero Effect dependency), targeted at external consumers.
+- `/effect` export: Native Effect-TS client with functional error typing and direct streaming via `Stream`.
 
 ---
 
-## 3. Modelo Operacional e Arquitetura de Processos
+## 3. Operational Model and Process Architecture
 
-O OpenCode adota um modelo de execução bi-processo/thread para isolar a camada de renderização visual da carga de computação do motor de IA e banco de dados.
+OpenCode adopts a dual-process/thread execution model to isolate the visual rendering layer from the computational load of the AI engine and database operations.
 
-```
+```text
 +-----------------------------------------------------------------------+
-| PROCESSO PRINCIPAL (Main Process / TUI)                               |
+| MAIN PROCESS (TUI)                                                    |
 |                                                                       |
 |  [ OpenTUI Engine ] <---> [ SolidJS Reactive Tree ]                   |
 |            |                        |                                 |
@@ -124,83 +124,83 @@ O OpenCode adota um modelo de execução bi-processo/thread para isolar a camada
 +-----------------------------------------------------------------------+
 ```
 
-### A. Comunicação In-Memory via Worker RPC
-1. No comando padrão de TUI (`opencode`), o processo principal não abre portas TCP de rede nem sockets UNIX locais desnecessariamente.
-2. É instanciada uma `Worker` thread executando `worker.ts`.
-3. É estabelecido um canal de RPC assíncrono tipado (`Rpc.client<typeof rpc>(worker)`).
-4. O cliente HTTP da TUI conecta-se ao endereço pseudo-interno `http://opencode.internal`:
-   - Cada chamada HTTP (`fetch`) é serializada pelo adaptador `createWorkerFetch` e transmitida via `client.call("fetch", ...)`.
-   - No worker, a requisição é despachada diretamente para a instância Hono/Effect: `Server.Default().app.fetch(request)`.
-   - O stream de eventos globais SSE é despachado via RPC através do evento `global.event`.
+### A. In-Memory Communication via Worker RPC
+1. In the default TUI command (`opencode`), the main process does not open network TCP ports or local UNIX sockets unnecessarily.
+2. A `Worker` thread executing `worker.ts` is instantiated.
+3. A typed async RPC channel is established (`Rpc.client<typeof rpc>(worker)`).
+4. The TUI's HTTP client connects to the pseudo-internal address `http://opencode.internal`:
+   - Each HTTP call (`fetch`) is serialized by the `createWorkerFetch` adapter and forwarded via `client.call("fetch", ...)`.
+   - In the worker, the request is dispatched directly to the Hono/Effect instance: `Server.Default().app.fetch(request)`.
+   - The SSE global event stream is dispatched via RPC through the `global.event` event.
 
-### B. Modo Servidor de Rede (`--port` / `--hostname`)
-1. Quando parâmetros de rede são fornecidos, o worker inicializa um listener HTTP real via `Server.listen(opts)`.
-2. A camada de rede exige autenticação básica ou token através do cabeçalho `Authorization` validado por `ServerAuth`.
-3. Permite o desacoplamento físico onde a TUI roda em uma máquina ou terminal local enquanto o motor de execução opera remotamente via `opencode attach <url>`.
+### B. Network Server Mode (`--port` / `--hostname`)
+1. When network parameters are supplied, the worker initializes a real HTTP listener via `Server.listen(opts)`.
+2. The network layer requires basic or token authentication through the `Authorization` header validated by `ServerAuth`.
+3. Allows physical decoupling where the TUI runs on a local machine or terminal while the execution engine operates remotely via `opencode attach <url>`.
 
-### C. Modos de Operação da CLI
+### C. CLI Operational Modes
 
-| Modo | Comando | Mecânica Operacional |
+| Mode | Command | Operational Mechanics |
 | :--- | :--- | :--- |
-| **TUI Completa** | `opencode [project]` | Sobe a interface OpenTUI rica e isola o motor em Worker Thread. |
-| **Mini TUI** | `opencode --mini` | Interface direta em terminal linear com rodapé fixo (*split-footer*), sem alternância de tela completa (*no alt-screen*). |
-| **Headless Run** | `opencode run "prompt"` | Execução não-interativa pontual. Executa a tarefa solicitada, transmite deltas no terminal e encerra o processo após o turno. |
-| **Headless Server** | `opencode serve` | Servidor HTTP/SSE contínuo em background para conexões remotas, extensões e integrações. |
-| **Attach** | `opencode attach <url>` | Conecta uma TUI local a uma instância remota em execução. |
-| **Agent Client Protocol** | `opencode acp` | Executa o harness como um servidor padronizado do protocolo ACP. |
+| **Full TUI** | `opencode [project]` | Launches the rich OpenTUI interface and isolates the engine in a Worker Thread. |
+| **Mini TUI** | `opencode --mini` | Direct linear terminal interface with a fixed split-footer, without full-screen switching (*no alt-screen*). |
+| **Headless Run** | `opencode run "prompt"` | One-off non-interactive execution. Executes the requested task, streams deltas to stdout, and exits after the turn. |
+| **Headless Server** | `opencode serve` | Continuous background HTTP/SSE server for remote connections, extensions, and integrations. |
+| **Attach** | `opencode attach <url>` | Connects a local TUI to a running remote instance. |
+| **Agent Client Protocol** | `opencode acp` | Runs the harness as a standardized ACP server. |
 
 ---
 
-## 4. O Runtime Effect-TS
+## 4. The Effect-TS Runtime
 
-O OpenCode utiliza **Effect-TS** (`effect@4.0.0-beta.83`) como espinha dorsal arquitetural em todas as camadas de backend, servidor e orquestração.
+OpenCode utilizes **Effect-TS** (`effect@4.0.0-beta.83`) as the architectural backbone across all backend, server, and orchestration layers.
 
-### Princípios do Runtime no OpenCode
-1. **Tipagem Estrita de Efeitos**: Todas as operações assíncronas e passíveis de falha retornam `Effect<Success, Error, Requirements>`, garantindo tratamento explícito de todas as causas de erro sem exceções `throw` soltas.
-2. **Injeção de Dependências Funcional**: Componentes centrais são declarados como classes `Context.Service` (ex: `Database.Service`, `Config.Service`, `LLM.Service`, `ToolRegistry.Service`), combinados deterministicamente através de `Layer`.
-3. **Gerenciamento Determinístico de Ciclo de Vida (`Scope`)**:
-   - Recursos como conexões SQLite, workers, processos filhos PTY e streams HTTP são alocados dentro de um `Scope.Scope`.
-   - O encerramento do escopo fecha e limpa todos os recursos subordinados atomicamente, eliminando vazamentos de processos órfãos.
-4. **Concorrência Estruturada**: Utilização de *Fibers* leves para background jobs, cancelamento cooperativo através de `Deferred` e `Latch`.
+### Runtime Principles in OpenCode
+1. **Strict Effect Typing**: All async and fallible operations return `Effect<Success, Error, Requirements>`, guaranteeing explicit handling of all error causes without uncaught `throw` exceptions.
+2. **Functional Dependency Injection**: Core components are declared as `Context.Service` classes (e.g., `Database.Service`, `Config.Service`, `LLM.Service`, `ToolRegistry.Service`), deterministically composed via `Layer`.
+3. **Deterministic Lifecycle Management (`Scope`)**:
+   - Resources such as SQLite connections, workers, child PTY processes, and HTTP streams are allocated within a `Scope.Scope`.
+   - Scope termination tears down and cleans up all subordinate resources atomically, eliminating orphan process leaks.
+4. **Structured Concurrency**: Use of lightweight *Fibers* for background jobs, cooperative cancellation via `Deferred` and `Latch`.
 
 ---
 
-## 5. Gestão de Contexto e Ciclo de Sessão (`CONTEXT.md`)
+## 5. Context Management and Session Lifecycle (`CONTEXT.md`)
 
-O OpenCode implementa uma especificação rigorosa de montagem de contexto e gerenciamento de turnos denominada **Session Runtime**.
+OpenCode implements a rigorous context assembly and turn management specification named **Session Runtime**.
 
-### Conceitos Canônicos de Domínio
+### Canonical Domain Concepts
 
-| Conceito | Definição Técnica |
+| Concept | Technical Definition |
 | :--- | :--- |
-| **System Context** | A coleção estruturada de fatos contextuais apresentados ao modelo como instruções iniciais e atualizações cronológicas. |
-| **Session History** | A conversa cronológica projetada para um turno do provedor após aplicar os cortes de compactação e a época de contexto ativa. |
-| **Context Source** | Uma fonte de dados tipada e observada independentemente (ex: regras em `AGENTS.md`, data/hora do sistema, status do Git, skills ativas). Cada fonte possui chave estável, codec JSON e renderizadores puros. |
-| **Baseline System Context** | O texto completo de contexto renderizado no início de uma época (`Context Epoch`), preservado duravelmente como prefixo imutável para **Prompt Caching** no provedor. |
-| **Context Epoch** | O intervalo durante o qual uma linha de base permanece válida e imutável. Encerra-se apenas após compactação, mudança de diretório ou quebra incompatível de baseline. |
-| **Context Snapshot** | Estado JSON oculto do modelo utilizado para comparar cada `Context Source` com o valor admitido no último turno e detectar divergências. |
-| **Safe Provider-Turn Boundary** | Ponto imediatamente anterior à chamada do modelo onde mudanças contextuais são admitidas de forma determinística. |
-| **Admitted Prompt** | Um prompt de usuário aceito na caixa de entrada da sessão (*inbox*), mas ainda não adicionado ao histórico visível do modelo. |
-| **Prompt Promotion** | Transição atômica que consome uma entrada pendente e anexa a mensagem de usuário ao histórico da sessão (`Session History`). |
-| **Mid-Conversation System Message** | Mensagem de sistema durável injetada no histórico cronológico informando ao modelo a mudança de estado de uma `Context Source` alterada durante a sessão. |
-| **Session Drain** | Span de execução local que drena prompts elegíveis e executa turnos até que a sessão fique ociosa. |
+| **System Context** | The structured collection of contextual facts presented to the model as initial instructions and chronological updates. |
+| **Session History** | The chronological conversation projected for a provider turn after applying compaction cuts and the active context epoch. |
+| **Context Source** | A typed and independently observed data source (e.g., rules in `AGENTS.md`, system date/time, Git status, active skills). Each source has a stable key, JSON codec, and pure renderers. |
+| **Baseline System Context** | The complete context text rendered at the start of a context epoch (`Context Epoch`), durably preserved as an immutable prefix for **Prompt Caching** at the provider. |
+| **Context Epoch** | The interval during which a baseline remains valid and immutable. Concludes only after compaction, directory change, or an incompatible baseline break. |
+| **Context Snapshot** | Hidden model JSON state used to compare each `Context Source` against the value admitted in the last turn and detect divergence. |
+| **Safe Provider-Turn Boundary** | Point immediately preceding the model invocation where contextual changes are admitted deterministically. |
+| **Admitted Prompt** | A user prompt accepted into the session inbox, but not yet added to the model's visible history. |
+| **Prompt Promotion** | Atomic transition that consumes a pending input and appends the user message to the session history (`Session History`). |
+| **Mid-Conversation System Message** | Durable system message injected into chronological history notifying the model of state changes in a `Context Source` modified during the session. |
+| **Session Drain** | Local execution span that drains eligible prompts and executes turns until the session becomes idle. |
 
-### Invariantes de Contexto e Execução
-1. **Admissão Preguiçosa (Lazy Admission)**: Fontes de contexto alteradas nunca acordam sessões ociosas. A checagem de alterações só ocorre na fronteira segura de turno (`Safe Provider-Turn Boundary`).
-2. **Imutabilidade da Linha de Base**: O `Baseline System Context` nunca é recalculado dinamicamente dentro da mesma época de contexto, garantindo máximo aproveitamento de cache de prefixo do provedor LLM.
-3. **Isolamento de Erros de Entrada**: Se a preparação inicial de contexto falhar, a promoção de input é suspensa, mantendo o prompt do usuário no estado pendente sem corromper o histórico da sessão.
+### Context and Execution Invariants
+1. **Lazy Admission**: Modified context sources never wake idle sessions. Divergence checks occur strictly at the safe provider-turn boundary (`Safe Provider-Turn Boundary`).
+2. **Baseline Immutability**: The `Baseline System Context` is never recalculated dynamically within the same context epoch, ensuring maximum prefix cache reuse at the LLM provider.
+3. **Input Error Isolation**: If initial context preparation fails, input promotion is suspended, keeping the user prompt in the pending state without corrupting session history.
 
 ---
 
-## 6. Persistência de Dados e Esquema Relacional (SQLite)
+## 6. Data Persistence and Relational Schema (SQLite)
 
-Diferente do `agy`, que utiliza arquivos JSON em disco e um banco leve para sumários, o OpenCode utiliza um banco relacional **SQLite** com WAL como fonte primária da verdade para toda a sessão, estruturado via **Drizzle ORM**.
+Unlike `agy`, which utilizes JSON files on disk and a lightweight database for summaries, OpenCode uses a relational **SQLite** database with WAL as the primary source of truth for the entire session, structured via **Drizzle ORM**.
 
-### Tabelas Principais do Esquema
+### Core Schema Tables
 
-```
+```text
 +--------------------------------------------------------------------------+
-| ESQUEMA RELACIONAL DO OPENCODE (SQLite & CQRS-lite)                      |
+| OPENCODE RELATIONAL SCHEMA (SQLite & CQRS-lite)                          |
 |                                                                          |
 |  +------------------+        +------------------+        +-------------+ |
 |  |     project      |------->|    workspace     |------->|   session   | |
@@ -236,120 +236,120 @@ Diferente do `agy`, que utiliza arquivos JSON em disco e um banco leve para sum�
 +--------------------------------------------------------------------------+
 ```
 
-1. **`session`**: Armazena metadados da sessão, projeto associado, diretório de trabalho, tokens consumidos e custos monetários acumulados.
-2. **`session_input`**: Fila de entrada de prompts pendentes e registrados.
-3. **`session_context_epoch`**: Rastreia a linha de base de contexto ativa e o snapshot associado para controle de cache.
-4. **Modelo Relacional Dual (CQRS-lite)**:
-   - **Histórico V1 (`message` e `part`)**: A tabela `part` referencia `message.id` via chave estrangeira em cascata, decompondo mensagens em partes individuais (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`).
-   - **Histórico V2 (`session_message`)**: Armazena a mensagem consolidada com seu número sequencial (`seq`) e o payload completo serializado em formato JSON tipado na coluna `data`. Não possui chave estrangeira para `part`.
-   - **Motor de Projeção (`projector.ts`)**: Conforme eventos brutos ocorrem, o projetor atualiza as tabelas de projeção (`session_message`, `session`). Consultas de leitura (API e TUI) operam diretamente sobre essas tabelas projetadas, dispensando replays custosos de eventos.
-5. **`event_sequence` e `event`**: Arquitetura orientada a Event Sourcing estrito. Todos os eventos gerados possuem identificadores sequenciais monótonos (`seq`), permitindo replicação gapless e reconexão segura via SSE através do cursor `after`.
+1. **`session`**: Stores session metadata, associated project, working directory, consumed tokens, and accumulated monetary costs.
+2. **`session_input`**: Input queue of pending and recorded prompts.
+3. **`session_context_epoch`**: Tracks the active context baseline and associated snapshot for cache control.
+4. **Dual Relational Model (CQRS-lite)**:
+   - **History V1 (`message` and `part`)**: The `part` table references `message.id` via cascading foreign key, decomposing messages into individual parts (`TextPart`, `ToolPart`, `ReasoningPart`, `FilePart`).
+   - **History V2 (`session_message`)**: Stores the consolidated message with its sequence number (`seq`) and full payload serialized as typed JSON in the `data` column. Has no foreign key to `part`.
+   - **Projection Engine (`projector.ts`)**: As raw events occur, the projector updates projection tables (`session_message`, `session`). Read queries (API and TUI) execute directly on these projected tables, bypassing costly event replays.
+5. **`event_sequence` and `event`**: Strict Event Sourcing architecture. All generated events carry monotonic sequential identifiers (`seq`), enabling gapless replication and safe reconnection via SSE using the `after` cursor.
 
 ---
 
-## 7. Sistema de Ferramentas e Bounding de Saída
+## 7. Tool System and Output Bounding
 
-O OpenCode fornece um catálogo nativo de ferramentas executadas localmente pelo `ToolRegistry`:
+OpenCode provides a native catalog of tools executed locally by `ToolRegistry`:
 
-| Ferramenta | Finalidade Técnica |
+| Tool | Technical Purpose |
 | :--- | :--- |
-| `read` | Leitura de arquivos com offset e limites de linhas. |
-| `write` | Criação e escrita de arquivos completos. |
-| `edit` | Substituição exata de blocos de texto contíguos. |
-| `apply_patch` | Aplicação de diffs unificados no repositório. |
-| `shell` | Execução assíncrona de comandos de terminal com captura de buffers. |
-| `glob` / `grep` | Busca estruturada de arquivos por padrão e regex. |
-| `lsp` | Integração direta com Language Server Protocol (definições, referências, diagnósticos). |
-| `task` | Invocação e delegação de subtarefas para subagentes concorrentes. |
-| `skill` | Descoberta e execução dinâmica de skills registradas. |
-| `question` | Exibição de perguntas interativas para o usuário. |
-| `plan_enter` / `plan_exit` | Transição de modos de planejamento estruturado. |
-| `webfetch` / `websearch` | Consulta e scraping de conteúdo web. |
-| `code-mode` (`execute`) | Interpretador TypeScript confinado (`@opencode-ai/codemode`) para encadear múltiplas ferramentas MCP em um único script local sob limites de tempo e chamadas. |
+| `read` | File reading with offset and line limits. |
+| `write` | Complete file creation and writing. |
+| `edit` | Exact contiguous text block replacement. |
+| `apply_patch` | Applying unified diffs to the repository. |
+| `shell` | Asynchronous terminal command execution with buffer capture. |
+| `glob` / `grep` | Structured file search by pattern and regex. |
+| `lsp` | Direct Language Server Protocol integration (definitions, references, diagnostics). |
+| `task` | Invoking and delegating subtasks to concurrent subagents. |
+| `skill` | Dynamic discovery and execution of registered skills. |
+| `question` | Displaying interactive questions to the user. |
+| `plan_enter` / `plan_exit` | Structured planning mode transitions. |
+| `webfetch` / `websearch` | Web content retrieval and scraping. |
+| `code-mode` (`execute`) | Sandboxed TypeScript interpreter (`@opencode-ai/codemode`) to chain multiple MCP tools in a single local script under execution time and call limits. |
 
-### Política de Truncamento e Managed Tool Output Files
-- Para impedir a saturação descontrolada da janela de contexto, saídas textuais excessivas são interceptadas pelo `Truncate.Service` (`packages/opencode/src/tool/truncate.ts`).
-- Limites padrão: `maxLines = 2000` linhas ou `maxBytes = 50 * 1024` (50 KB UTF-8).
-- **Truncamento Unilateral**: O truncamento opera com direção explícita (`direction: "head" | "tail"`, padrão `"head"`). Se ultrapassar os limites, preserva estritamente o início (ou fim), descartando o restante e anexando a contagem de linhas/bytes omitidos.
-- **Delegação ao Subagente Explore**: O truncamento injeta no retorno da ferramenta uma instrução explícita ao modelo: se a ferramenta `task` estiver disponível, o modelo é instruído a despachar o subagente `explore` para consultar o arquivo gerenciado usando `grep` e `read` paginado com offset/limit, prevenindo o esgotamento do contexto principal.
-- **Managed Tool Output File**: O conteúdo integral descartado é gravado em disco sob o diretório temporário gerenciado (`tool_<id>`), com expiração automática após 7 dias.
+### Truncation Policy and Managed Tool Output Files
+- To prevent uncontrolled context window exhaustion, excessive text outputs are intercepted by `Truncate.Service` (`packages/opencode/src/tool/truncate.ts`).
+- Default limits: `maxLines = 2000` lines or `maxBytes = 50 * 1024` (50 KB UTF-8).
+- **Unilateral Truncation**: Truncation operates with an explicit direction (`direction: "head" | "tail"`, default `"head"`). If limits are exceeded, it strictly preserves the head (or tail), discarding the remainder and appending the count of omitted lines/bytes.
+- **Delegation to Explore Subagent**: Truncation injects an explicit model instruction into the tool output: if the `task` tool is available, the model is directed to dispatch the `explore` subagent to query the managed file using `grep` and paginated `read` with offset/limit, avoiding primary context exhaustion.
+- **Managed Tool Output File**: The discarded full content is saved to disk under a managed temporary directory (`tool_<id>`), with automatic expiration after 7 days.
 
 ---
 
-## 8. Modelo de Segurança, Políticas e Agentes
+## 8. Security Model, Policies, and Agents
 
-A execução de ações no OpenCode é estritamente regulada pelo motor de autorização baseado em regras (`PermissionV1.Ruleset`):
+Action execution in OpenCode is strictly governed by a rule-based authorization engine (`PermissionV1.Ruleset`):
 
-### Políticas Granulares
-- Cada ferramenta e recurso pode receber um dos três níveis de política:
-  - `allow`: Execução automática e autônoma.
-  - `ask`: Interrupção da execução para solicitação de confirmação explícita ao usuário.
-  - `deny`: Bloqueio imediato da operação com notificação de recusa ao modelo.
+### Granular Policies
+- Each tool and resource can be assigned one of three policy levels:
+  - `allow`: Automatic, autonomous execution.
+  - `ask`: Execution paused to request explicit user confirmation.
+  - `deny`: Immediate operation block with refusal notice returned to the model.
 
-### Regras Defensivas Padrão
-1. **Proteção de Segredos**: Leitura de arquivos `.env` ou correlatos é interceptada como `ask`.
-2. **Isolamento de Escopo**: Acesso a diretórios fora do worktree do projeto é interceptado como `ask`.
-3. **Doom Loop Protection**: Se o modelo tentar executar repetidamente a mesma ferramenta com falha consecutiva (limite padrão = 3), a execução é pausada para confirmação manual do usuário.
+### Default Defensive Rules
+1. **Secret Protection**: Reading `.env` or related secret files is intercepted as `ask`.
+2. **Scope Isolation**: Access to directories outside the project worktree is intercepted as `ask`.
+3. **Doom Loop Protection**: If the model attempts to execute the same tool repeatedly with consecutive failures (default threshold = 3), execution is paused for explicit user confirmation.
 
-### Perfis de Agentes Nativos
+### Native Agent Profiles
 
-| Agente | Tipo | Perfil de Acesso e Permissões |
+| Agent | Type | Access Profile and Permissions |
 | :--- | :--- | :--- |
-| `build` | Primário (Default) | Execução completa com ferramentas de edição, escrita e terminal ativadas conforme permissões gerais. |
-| `plan` | Primário | Modo de análise arquitetural. Todas as ferramentas de edição de código são desativadas (`deny`); escrita restrita a `.opencode/plans/*.md`. |
-| `general` | Subagente | Agente utilitário para tarefas concorrentes e pesquisas delegadas pelo agente principal via ferramenta `task`. |
-| `explore` | Subagente | Agente somente leitura para exploração rápida de repositórios e busca de documentação. |
+| `build` | Primary (Default) | Full execution with editing, writing, and terminal tools enabled per general permissions. |
+| `plan` | Primary | Architectural analysis mode. All code editing tools are disabled (`deny`); writing restricted to `.opencode/plans/*.md`. |
+| `general` | Subagent | Utility agent for concurrent tasks and research delegated by the primary agent via the `task` tool. |
+| `explore` | Subagent | Read-only agent for rapid repository exploration and documentation lookup. |
 
-### Segurança de Transporte de PTY (WebSockets Anti-Hijacking)
-Para mitigar riscos de sequestro de terminal (Cross-Site WebSocket Hijacking):
-1. **Handshake via Ticket Temporário**: Clientes da TUI ou web não se conectam diretamente ao socket do PTY. Requerem uma chamada prévia autenticada: `POST /api/pty/:ptyID/connect-token`.
-2. **Validação Estrita de Origem e Token**: A rota de upgrade do WebSocket (`GET /pty/:ptyID/connect?ticket=...`) valida a presença do ticket em memória e o cabeçalho interno `x-opencode-ticket`, rejeitando requisições sem credencial ou com CORS inválido.
+### PTY Transport Security (Anti-Hijacking WebSockets)
+To mitigate terminal hijacking risks (Cross-Site WebSocket Hijacking):
+1. **Handshake via Temporary Ticket**: TUI or web clients do not connect directly to the PTY socket. They require a prior authenticated call: `POST /api/pty/:ptyID/connect-token`.
+2. **Strict Origin and Token Validation**: The WebSocket upgrade route (`GET /pty/:ptyID/connect?ticket=...`) verifies the in-memory ticket and the internal `x-opencode-ticket` header, rejecting uncredentialed requests or invalid CORS origins.
 
-### Ciclo de Extensibilidade e Hooks de Plugins (`@opencode-ai/plugin`)
-O OpenCode expõe um ciclo de interceptação programática via interface `Hooks`:
-- `"chat.params"`: Modificação dinâmica dos parâmetros do LLM (`temperature`, `topP`, `topK`, `maxOutputTokens`) antes do despacho do turno.
-- `"chat.headers"`: Injeção de headers HTTP adicionais para requisições a provedores de modelos.
-- `"permission.ask"`: Interceptação e decisão programática sobre pedidos de autorização de ferramentas.
-- `"shell.env"`: Injeção de variáveis de ambiente personalizadas em subprocessos de terminal gerados pela ferramenta `shell` ou PTY.
-- `"experimental.session.compacting"`: Injeção de contexto específico de domínio antes do início da compactação de histórico por LLM.
-- `"experimental.compaction.autocontinue"`: Habilitação ou supressão da mensagem sintética de continuação do usuário após compactação bem-sucedida.
-- `"tool.definition"`: Reescrita dinâmica de descrições e esquemas de parâmetros das ferramentas expostas ao modelo.
+### Extensibility Lifecycle and Plugin Hooks (`@opencode-ai/plugin`)
+OpenCode exposes a programmatic interception lifecycle via the `Hooks` interface:
+- `"chat.params"`: Dynamic modification of LLM parameters (`temperature`, `topP`, `topK`, `maxOutputTokens`) prior to turn dispatch.
+- `"chat.headers"`: Injection of custom HTTP headers for model provider requests.
+- `"permission.ask"`: Programmatic interception and resolution of tool authorization requests.
+- `"shell.env"`: Injection of custom environment variables into terminal subprocesses spawned by the `shell` tool or PTY.
+- `"experimental.session.compacting"`: Injection of domain-specific context before LLM history compaction begins.
+- `"experimental.compaction.autocontinue"`: Enabling or suppressing the synthetic user continuation message following successful compaction.
+- `"tool.definition"`: Dynamic rewriting of tool descriptions and parameter schemas exposed to the model.
 
-### Arquitetura MCP Multi-Transporte e Fluxo OAuth
-O subsistema de Model Context Protocol (`packages/opencode/src/mcp`) suporta múltiplos transportes de comunicação:
-1. `StdioClientTransport`: Comunicação com binários locais via `stdin`/`stdout`.
-2. `SSEClientTransport`: Conexão com servidores MCP remotos via Server-Sent Events.
-3. `StreamableHTTPClientTransport`: Transporte HTTP streaming de baixa latência.
-4. **Servidor Embutido de OAuth Callback**: O OpenCode inicializa um listener HTTP embutido (`/mcp/oauth/callback`) em porta configurável para receber redirecionamentos de autorização de ferramentas MCP remotas, capturando tokens de acesso e refresh automaticamente.
+### Multi-Transport MCP Architecture and OAuth Flow
+The Model Context Protocol subsystem (`packages/opencode/src/mcp`) supports multiple communication transports:
+1. `StdioClientTransport`: Communication with local binaries via `stdin`/`stdout`.
+2. `SSEClientTransport`: Connection to remote MCP servers via Server-Sent Events.
+3. `StreamableHTTPClientTransport`: Low-latency streaming HTTP transport.
+4. **Embedded OAuth Callback Server**: OpenCode initializes an embedded HTTP listener (`/mcp/oauth/callback`) on a configurable port to receive authorization redirects from remote MCP tools, automatically capturing access and refresh tokens.
 
 ---
 
-## 9. Análise Comparativa Direta: OpenCode vs Agy
+## 9. Direct Comparative Analysis: OpenCode vs Agy
 
-| Dimensão Técnica | Antigravity CLI (`agy`) | OpenCode |
+| Technical Dimension | Antigravity CLI (`agy`) | OpenCode |
 | :--- | :--- | :--- |
-| **Linguagem / Stack** | Go (binário único ELF compilado) | TypeScript sobre Bun (Node-compatible) |
-| **Arquitetura Geral** | Monólito em Go com gRPC interno | Monorepo modular (Turborepo) com Effect-TS |
-| **Modelo do Harness** | Subprocesso que emite NDJSON via pipes | Servidor HTTP/SSE completo (em rede ou in-memory) |
-| **Interface de Usuário** | Bubble Tea v2 (Elm Architecture / TEA) | OpenTUI + SolidJS (reatividade fina, JSX e Flexbox) |
-| **Protocolo de Comunicação** | NDJSON no `stdin`/`stdout` (`stream-json`) | REST / SSE tipado (`HttpApi` com schemas Effect) |
-| **Gestão de Processos** | Single Process com Process Group POSIX | Bi-Processo (Main TUI + Worker Thread via RPC) |
-| **Banco de Dados** | SQLite WAL para sumários (`conversation_summaries.db`) | SQLite WAL com Drizzle ORM como storage primário completo |
-| **Gestão de Contexto** | Montagem sob demanda com `promptcacheorder` | `System Context`, `Context Epoch` e `Mid-Conversation Messages` |
-| **Extensibilidade** | Skills locais e regras declarativas | Plugins JavaScript/TypeScript, MCP e SDK extensível |
-| **Segurança** | Policy Guardian interno com checagem de risco | Ruleset granular declarativo (`allow` / `ask` / `deny`) |
+| **Language / Stack** | Go (single compiled ELF binary) | TypeScript on Bun (Node-compatible) |
+| **Overall Architecture** | Monolith in Go with internal gRPC | Modular monorepo (Turborepo) with Effect-TS |
+| **Harness Model** | Subprocess emitting NDJSON via pipes | Full HTTP/SSE server (network or in-memory) |
+| **User Interface** | Bubble Tea v2 (Elm Architecture / TEA) | OpenTUI + SolidJS (fine-grained reactivity, JSX, Flexbox) |
+| **Communication Protocol** | NDJSON over `stdin`/`stdout` (`stream-json`) | Typed REST / SSE (`HttpApi` with Effect schemas) |
+| **Process Management** | Single Process with POSIX Process Group | Dual-Process (Main TUI + Worker Thread via RPC) |
+| **Database** | SQLite WAL for summaries (`conversation_summaries.db`) | SQLite WAL with Drizzle ORM as full primary storage |
+| **Context Management** | On-demand assembly with `promptcacheorder` | `System Context`, `Context Epoch`, and `Mid-Conversation Messages` |
+| **Extensibility** | Local skills and declarative rules | JavaScript/TypeScript plugins, MCP, and extensible SDK |
+| **Security** | Internal Policy Guardian with risk assessment | Declarative granular ruleset (`allow` / `ask` / `deny`) |
 
 ---
 
-## 10. Implicações Técnicas para o Frontal em Rust
+## 10. Technical Implications for Frontal in Rust
 
-A análise da arquitetura do OpenCode fornece parâmetros arquiteturais vitais para a reescrita do `frontal`:
+The analysis of OpenCode's architecture provides vital architectural guidance for the implementation of `frontal`:
 
-1. **Separação Rigorosa de Domínios**:
-   - Manter o núcleo de parsing de protocolo (`stream-json`) e orquestração de subprocessos totalmente desacoplado da engine de apresentação do terminal.
-2. **Reatividade e State Machine**:
-   - O uso de uma máquina de estados explícita para o ciclo de sessões e eventos com sequenciamento estrito (`seq`) previne inconsistências de renderização em turnos complexos com streaming intensivo.
-3. **Resiliência de Processos Filhos**:
-   - Tanto o OpenCode quanto o `agy` tratam subprocessos com extrema cautela (encapsulamento em workers ou grupos de processo POSIX `setpgid`). O `frontal` deve adotar gerenciamento assíncrono via `tokio::process` com descarte limpo de processos ao sinal de interrupção.
-4. **Isolamento de Cache de Contexto**:
-   - Preservar prefixos imutáveis de prompt reduz o custo de tokens e acelera drasticamente as respostas do modelo em sessões longas.
+1. **Strict Separation of Concerns**:
+   - Maintain the protocol parsing core (`stream-json`) and subprocess orchestration completely decoupled from the terminal presentation engine.
+2. **Reactivity and State Machine**:
+   - Utilizing an explicit state machine for session lifecycle and events with strict sequencing (`seq`) prevents rendering inconsistencies during complex streaming turns.
+3. **Child Process Resilience**:
+   - Both OpenCode and `agy` treat child processes with extreme care (encapsulation in workers or POSIX `setpgid` process groups). `frontal` must adopt async management via `tokio::process` with clean process termination upon interrupt signals.
+4. **Context Cache Isolation**:
+   - Preserving immutable prompt prefixes minimizes token costs and drastically accelerates model responses across extended sessions.

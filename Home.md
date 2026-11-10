@@ -1,27 +1,27 @@
 # Frontal - Terminal Harness
 
-## 1. Visão Geral
-O Frontal é uma interface de terminal (TUI) desacoplada, de alta performance e assíncrona para o Antigravity CLI (`agy`) e motores compatíveis com o protocolo `stream-json`.
+## 1. Overview
+Frontal is a decoupled, high-performance, asynchronous terminal user interface (TUI) for the Antigravity CLI (`agy`) and engines compatible with the `stream-json` protocol.
 
-O objetivo do projeto é construir um harness rápido, responsivo e determinístico, combinando a performance e o desacoplamento do `agy` com as capacidades reativas, modulares e de persistência observadas no `OpenCode`.
+The project goal is to build a fast, responsive, and deterministic harness, combining the performance and decoupling of `agy` with the reactive, modular, and persistence capabilities observed in `OpenCode`.
 
 ---
 
-## 2. Estrutura da Documentação
+## 2. Documentation Structure
 
-### Especificações de Referência
-- **[[Agy]]**: Página central de especificações técnicas do Antigravity CLI (`agy`).
-  - [[Agy-Architecture]]: Arquitetura geral, binário Go e protocolo `stream-json`.
-  - [[Agy-Backend]]: Motor Cortex, ciclo de turnos, ferramentas, segurança e SQLite.
-  - [[Agy-UI]]: Dossiê técnico da interface TUI (Bubble Tea, 48 modelos, keybindings, EditArea e viewports).
-- **[[OpenCode]]**: Página central de especificações técnicas do OpenCode.
-  - [[OpenCode-Architecture]]: Arquitetura geral, topologia de 34 pacotes, runtime Effect-TS, modelo de processos (Worker RPC), ciclo de contexto (`CONTEXT.md`) e banco SQLite relacional.
-  - [[OpenCode-Backend]]: Motor de turnos (`SessionPrompt.run`), streaming (`SessionProcessor`), catálogo de ferramentas, bounding de 50 KB, shadow Git snapshots, Event Sourcing e cache de prompt.
-  - [[OpenCode-UI]]: Dossiê técnico da interface TUI (SolidJS + OpenTUI, 28 Context Providers, viewport flexbox, extmarks no prompt, autocomplete, 33 temas, keymap e diff viewer).
+### Reference Specifications
+- **[[Agy]]**: Central technical specifications hub for the Antigravity CLI (`agy`).
+  - [[Agy-Architecture]]: General architecture, Go binary, and `stream-json` protocol.
+  - [[Agy-Backend]]: Cortex engine, turn lifecycle, tools, security, and SQLite.
+  - [[Agy-UI]]: Technical dossier of the TUI interface (Bubble Tea, 48 models, keybindings, EditArea, and viewports).
+- **[[OpenCode]]**: Central technical specifications hub for OpenCode.
+  - [[OpenCode-Architecture]]: General architecture, 34-package topology, Effect-TS runtime, process model (Worker RPC), context lifecycle (`CONTEXT.md`), and relational SQLite database.
+  - [[OpenCode-Backend]]: Turn engine (`SessionPrompt.run`), streaming (`SessionProcessor`), tool catalog, 50 KB bounding, shadow Git snapshots, Event Sourcing, and prompt caching.
+  - [[OpenCode-UI]]: Technical dossier of the TUI interface (SolidJS + OpenTUI, 28 Context Providers, flexbox viewport, extmarks in prompt, autocomplete, 33 themes, keymap, and diff viewer).
 
-### Arquitetura Oficial do Frontal
-- **[[Frontal-Architecture]]**: Dossiê técnico da implementação em Rust (v0.9.0), topologia de módulos, cache L2 a 60 FPS, gerenciamento de abas multissessão, modais, tema visual Atlas Crimson e suíte unificada com 150 testes em 8 domínios.
+### Official Frontal Architecture
+- **[[Frontal-Architecture]]**: Technical dossier of the Rust implementation (v0.9.0), module topology, 60 FPS L2 cache, multi-session tab management, modals, Atlas Crimson visual theme, and unified suite with 150 tests across 8 domains.
 
-### Projeto e Planejamento
-- [[Board-Roadmap]]: Planejamento arquitetural, stack tecnológica oficial em Rust, matriz de decisões, capacidades consolidadas (v0.9.0, 150 testes) e evolução contínua por cards do Project Board.
-- [[Legacy]]: Registro e documentação do protótipo v0.1 (Python / Textual).
+### Project and Planning
+- [[Board-Roadmap]]: Architectural planning, official Rust technology stack, decision matrix, consolidated capabilities (v0.9.0, 150 tests), and continuous evolution via Project Board cards.
+- [[Legacy]]: Record and documentation of the v0.1 prototype (Python / Textual).

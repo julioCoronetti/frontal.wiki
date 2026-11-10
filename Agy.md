@@ -1,47 +1,47 @@
-# Especificações Técnicas: Antigravity CLI (`agy`)
+# Technical Specifications: Antigravity CLI (`agy`)
 
-Página central agregadora de especificações técnicas, engenharia reversa e arquitetura do executável `agy` (`/home/julio_regino/.local/bin/agy`).
+Central aggregator page for technical specifications, reverse engineering, and architecture of the `agy` binary (`/home/julio_regino/.local/bin/agy`).
 
-O `agy` é um harness agêntico compilado em **Go** (`v1.3.1`) que combina um motor autônomo de execução de ferramentas locais e chamadas remotas de modelos de linguagem com uma interface de terminal construída em **Bubble Tea v2**.
+`agy` is an agentic harness compiled in **Go** (`v1.3.1`) that combines an autonomous engine executing local tools and remote language model invocations with a terminal user interface built on **Bubble Tea v2**.
 
 ---
 
-## 1. Estrutura e Divisão das Especificações
+## 1. Structure and Specification Breakdown
 
-A documentação detalhada do `agy` está dividida em 3 subpáginas técnicas especializadas:
+The detailed documentation for `agy` is partitioned into 3 specialized technical subpages:
 
-| Subpágina | Escopo Principal | Tópicos Cobertos |
+| Subpage | Primary Scope | Covered Topics |
 | :--- | :--- | :--- |
-| **[[Agy-Architecture]]** | **Arquitetura Geral & Protocolo** | Identificação do binário ELF Go, os 3 modos de operação (Interativo, Headless `stream-json` e Batch), especificação dos payloads NDJSON no `stdin` e `stdout` (`init`, `step_update`, `result`), liderança de Process Group (`setpgid`) e cancelamento via sinais POSIX (`killpg`). |
-| **[[Agy-Backend]]** | **Motor de Execução (Cortex)** | Ciclo de vida do turno (*the agentic loop*), montagem de contexto (`promptcacheorder`), invocação gRPC via `JetskiRemoteAgentProxyService`, execução de ferramentas locais (terminal sandbox, filesystem, CDP web, subagentes e MCP), segurança com *Policy Guardian*, e banco de dados SQLite (`conversation_summaries.db`). |
-| **[[Agy-UI]]** | **Interface de Terminal (TUI)** | Catálogo completo dos 48 modelos visuais Bubble Tea (`RootModel`, `ConversationModel`, `PromptModel`, modais), mapeamento de atalhos por escopos (Global, Vim Insert, Vim Normal), mecânica de edição do `EditArea` (graphemes, atomic ranges `@`), sistema de viewport (`InlineStrategy` vs `AltScreenStrategy`), 8 paletas de cores (Lip Gloss v2) e máquina de estados de modais (`UIPhase`). |
+| **[[Agy-Architecture]]** | **General Architecture & Protocol** | Identification of the ELF Go binary, the 3 operating modes (Interactive, Headless `stream-json`, and Batch), specification of NDJSON payloads on `stdin` and `stdout` (`init`, `step_update`, `result`), Process Group leadership (`setpgid`), and cancellation via POSIX signals (`killpg`). |
+| **[[Agy-Backend]]** | **Execution Engine (Cortex)** | Turn lifecycle (*the agentic loop*), context assembly (`promptcacheorder`), gRPC invocation via `JetskiRemoteAgentProxyService`, local tool execution (terminal sandbox, filesystem, CDP web, subagents, and MCP), security via *Policy Guardian*, and SQLite database (`conversation_summaries.db`). |
+| **[[Agy-UI]]** | **Terminal User Interface (TUI)** | Complete catalog of 48 Bubble Tea visual models (`RootModel`, `ConversationModel`, `PromptModel`, modals), keybinding mapping across scopes (Global, Vim Insert, Vim Normal), `EditArea` editing mechanics (graphemes, atomic ranges `@`), viewport system (`InlineStrategy` vs `AltScreenStrategy`), 8 color schemes (Lip Gloss v2), and modal state machine (`UIPhase`). |
 
 ---
 
-## 2. Resumo Executivo das Camadas
+## 2. Executive Summary of Architectural Layers
 
-### A. Protocolo e Integração Headless
-- O `agy` desacopla a interface de usuário de seu motor através do modo `--input-format stream-json --output-format stream-json`.
-- A entrada (`stdin`) exige payloads NDJSON com o discriminador `"event": "user"`.
-- Comandos iniciados com `/` (*slash commands*) são de responsabilidade da camada cliente e rejeitados no stream de entrada.
-- A saída (`stdout`) emite deltas parciais de texto com telemetria contínua de tokens (`input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`).
-- *Consulte o detalhamento completo em:* **[[Agy-Architecture]]**
+### A. Protocol and Headless Integration
+- `agy` decouples its user interface from its core engine through `--input-format stream-json --output-format stream-json`.
+- Input (`stdin`) requires NDJSON payloads with the `"event": "user"` discriminator.
+- Commands starting with `/` (*slash commands*) are the responsibility of the client layer and are rejected in the input stream.
+- Output (`stdout`) streams partial text deltas alongside continuous token telemetry (`input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`).
+- *See detailed documentation at:* **[[Agy-Architecture]]**
 
-### B. Orquestração e Ferramentas (Backend)
-- O núcleo backend é denominado **Cortex** (`google3/third_party/jetski/cortex`).
-- Gerencia o histórico da sessão em disco sob `~/.gemini/antigravity-cli/` utilizando SQLite com WAL para indexação de conversas.
-- O loop agêntico intercepta chamadas de ferramentas (*tool calls*), avalia os riscos através do *Policy Guardian*, executa a operação localmente e retroalimenta o modelo de linguagem até a finalização do turno.
-- *Consulte o detalhamento completo em:* **[[Agy-Backend]]**
+### B. Orchestration and Tools (Backend)
+- The backend core is named **Cortex** (`google3/third_party/jetski/cortex`).
+- Manages on-disk session history under `~/.gemini/antigravity-cli/` using SQLite with WAL mode for conversation indexing.
+- The agentic loop intercepts tool calls, evaluates risk profiles via *Policy Guardian*, executes operations locally, and feeds results back to the language model until turn completion.
+- *See detailed documentation at:* **[[Agy-Backend]]**
 
-### C. Apresentação e Interação (Frontend TUI)
-- Construído sobre o paradigma Elm/TEA (Bubble Tea v2) com `RootModel` como orquestrador mestre.
-- Fornece suporte nativo a dois modos de viewport: fluxo contínuo no terminal (`InlineStrategy`) ou tela cheia dedicada (`AltScreenStrategy`).
-- Implementa um editor multiline robusto (`EditArea`) com suporte a modos Vim e autocompletes inteligentes (`/` para comandos e `@` para arquivos/contexto).
-- *Consulte o detalhamento completo em:* **[[Agy-UI]]**
+### C. Presentation and Interaction (TUI Frontend)
+- Built on the Elm/TEA paradigm (Bubble Tea v2) with `RootModel` serving as the master orchestrator.
+- Provides native support for two viewport modes: continuous terminal stream (`InlineStrategy`) or dedicated fullscreen alternate buffer (`AltScreenStrategy`).
+- Implements a robust multiline editor (`EditArea`) with Vim mode support and intelligent autocompletion (`/` for commands and `@` for files/context).
+- *See detailed documentation at:* **[[Agy-UI]]**
 
 ---
 
-## 3. Subpáginas Detalhadas
-- [[Agy-Architecture]]: Especificação da Arquitetura Geral e Protocolo `stream-json`.
-- [[Agy-Backend]]: Especificação do Motor Cortex, Ciclo de Turnos e Ferramentas.
-- [[Agy-UI]]: Dossiê Técnico da TUI, Modelos Bubble Tea, Keybindings e Viewports.
+## 3. Detailed Subpages
+- [[Agy-Architecture]]: General Architecture and `stream-json` Protocol Specification.
+- [[Agy-Backend]]: Cortex Engine Specification, Turn Lifecycle, and Tools.
+- [[Agy-UI]]: TUI Technical Dossier, Bubble Tea Models, Keybindings, and Viewports.
