@@ -237,10 +237,10 @@ A arquitetura do Frontal é organizada em domínios modulares de capacidade, evo
 
 ---
 
-### 4.9 Comandos de Produtividade: /new, /usage e /resume com Hidratação Real (Card #22 - In Progress)
-- [ ] **Comando `/new`:** Abertura de nova aba limpa ou reinicialização de aba atual vazia sem persistência desnecessária.
-- [ ] **Comando `/usage`:** Modal de telemetria acumulada de tokens por modelo e turno na sessão ativa.
-- [ ] **Comando `/resume` com Hidratação Real de Histórico:**
+### 4.9 Comandos de Produtividade: /new, /quota e /resume com Hidratação Real (Card #22 - In Progress)
+- [x] **Comando `/new`:** Abertura de nova aba limpa ou reinicialização de aba atual vazia sem persistência desnecessária.
+- [x] **Comando `/quota`:** Modal de quotas de modelos (`Gemini Models`, `Claude and GPT models`, `Gemini 4 Argon`), dual-limit (semanal e 5 horas), plano e conta, extraído via subprocesso assíncrono one-shot do `agy` com isolamento POSIX, cache TTL de 60s em memória e design alinhado aos padrões do Frontal.
+- [x] **Comando `/resume` com Hidratação Real de Histórico:**
   - Leitura e hidratação do `RenderCache` a partir de `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` ao retomar uma sessão, eliminando o viewport vazio ou tela de splash persistente.
   - Preservação do título semântico da sessão (ex.: `"Eae"` em `conversation_summaries.db`), evitando sobrescrita pelo UUID bruto em `tab.title` e no histórico SQLite.
   - Imutabilidade do timestamp histórico no seletor de sessões, impedindo que seja atualizado indevidamente para "just now" antes do envio de um novo prompt pelo operador.
