@@ -75,6 +75,7 @@ O Frontal foi construído com base nas lições de engenharia reversa do Antigra
 - **Diff Viewer Integrado:** Visualização e navegação de diffs de código com realce de sintaxe de adições e remoções.
 - **Hot-Respawn Modal:** Alternância rápida de modelos e parâmetros preservando o UUID da conversa (`--conversation`).
 - **Seletor de Sessões Anteriores (`/resume`):** Diálogo de retomada de conversas baseado em `DialogSelect<ModalAction>` que consulta o histórico de sessões persistido no SQLite WAL com deduplicação por UUID, busca instantânea, suporte a clique do mouse e disparo transparente de hot-respawn.
+- **Painel de Cotas e Limites de Modelos (`/quota` via `ui/modal/usage/`):** Inspeção em tempo real de limites semanais e de janela (5h) de cotas de modelos (Gemini Flash/Pro, Claude/GPT, Gemini 4 Argon) com extração em subprocesso isolado via `agy` CLI e POSIX process group, barra de preenchimento proporcional padronizada, cache local com TTL de 60 segundos e suporte a refresh manual (`r`).
 
 ### 2.6 Estética Simétrica OpenCode, Visual Minimalista & Integridade de Clipboard (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
 - **Faixa de Usuário 100% Contínua:** Bloco de prompt do operador destacado com fundo preenchido de ponta a ponta (`BG_USER_CONTAINER`).
