@@ -39,55 +39,54 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 2. System Layers
 
-### 2.1 Protocol and Transport (`protocol.rs` & `transport.rs`)
-- **`stream-json` Protocol:** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`).
-- **Resilience:** Line decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, preventing buffer saturation or unbounded allocations on large payloads.
-- **POSIX Isolation:**
-  - Process group leadership with `process_group(0)`.
-  - Parent death signaling via `PR_SET_PDEATHSIG` on the Tokio main thread with an anti-race `getppid()` check.
-  - Clean interrupt dispatch via `killpg(pgid, SIGINT)`.
-  - Global panic hook (`std::panic::set_hook`) for terminal restoration and cascading termination of children.
-- **Dual Implementations:** `SubprocessEngine` (real execution of the native binary) and `FixtureReplayEngine` (deterministic replay of recorded streams for the test suite).
+### 2.1 Core Domain (`src/core/`)
+- **`stream-json` Protocol (`protocol.rs`):** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`).
+- **Security Guardian (`security/`):** Deterministic containment matrix (`DangerAssessment`, `RiskCategory`) partitioned into `mod.rs`, `shell.rs`, and `sql.rs`. Intercepts destructive shell commands (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`) and SQL statements (`DROP DATABASE`, `TRUNCATE TABLE`), suspending the stream in `suspended_events` until explicit operator confirmation via `DangerConfirmationModal`.
+- **User Configuration (`config.rs`):** Persistent configuration loading from `~/.frontal/config.toml` for model, mode, and effort.
 
-### 2.2 Two-Level Render Cache and Markdown (`ui/cache/` & `ui/markdown/`)
-- **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
+### 2.2 Infrastructure & IPC (`src/infra/`)
+- **Process Orchestration (`engine.rs` & `transport.rs`):**
+  - Line decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, preventing buffer saturation on large payloads.
+  - Process group leadership via `process_group(0)` and parent death signaling via `PR_SET_PDEATHSIG(libc::SIGTERM)` on Tokio worker threads with anti-race `getppid()` validation.
+  - Ordered teardown escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
+  - Dual implementations: `SubprocessEngine` (native binary execution) and `FixtureReplayEngine` (deterministic test replays).
+- **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
+- **System Clipboard Driver (`clipboard.rs`):** Native clipboard integration via `arboard` with thread-isolated fallback and OSC 52 escape sequences.
+- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`) and JSONL transcript parser (`TranscriptBlock`).
+
+### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
+- **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
 - **Level 2 (Visual / Viewport-Dependent):** `CachedBlockLines` cache indexed by `(width, revision)`. During rendering, complexity is $O(1)$, recalculating line wraps only upon resizing or collapse toggling.
-- **Intelligent Sticky Scroll (`ui/viewport.rs`):** Viewport automatically anchored to the bottom during continuous token streaming, unanchoring upon operator manual scroll, and re-anchoring when returning to the bottom.
+- **Intelligent Sticky Scroll (`src/ui/viewport.rs`):** Viewport automatically anchored to the bottom during continuous token streaming, unanchoring upon operator manual scroll, and re-anchoring when returning to the bottom.
 
-### 2.3 Prompt Editor and Extmarks (`ui/editor/`)
+### 2.4 Prompt Editor and Extmarks (`src/ui/editor/`)
 - **Rope-Based Buffer (`ropey`):** Fast editing without freezing on large documents, providing $O(1)$ complexity without unnecessary allocations.
 - **Atomic Semantic Tokens:** `@file` mention and `/command` pills navigated and deleted atomically without cursor mismatch.
 - **Long Paste Pills:** Pastes with more than 5 lines are replaced in the visual interface with `[Pasted #id: ~N lines]`, keeping full content out of the visual buffer, re-expanded only upon sending JSON to the engine.
-- **Concurrent Persistence (`ui/history.rs`):** Embedded SQLite in WAL mode with deterministic flushing for command history.
 
-### 2.4 Multi-Session and Tabs (`ui/tab.rs` & `ui/app/`)
-- **Fast Navigation:** Direct switching between active tabs via `Alt + 1` to `Alt + 9`.
-- **Lifecycle:** Creation of new sessions with `Ctrl + T` and closure with `Ctrl + W`.
-- **Background Isolation:** Background tabs accumulate deltas and events without computing Level 2 visual layout, preserving the terminal 60 FPS budget. Sensory notifications (OSC 9 / OSC 777 / Bell) fire upon turn completion in the background.
+### 2.5 Multi-Session Single Source of Truth (`src/ui/tab.rs` & `src/ui/app/`)
+- **$O(1)$ Switching Without Swaps:** Every session encapsulates its state in `TabState`. `App` references the active tab via $O(1)$ indexing and a `Deref`/`DerefMut` bridge without memory swaps (`std::mem::swap`).
+- **Unified Stream Pipeline:** Stream events are processed uniformly across active and background tabs via `TabState::apply_stream_event`.
+- **Fast Navigation & Lifecycle:** Tab switching via `Alt + 1..9`, creation via `Ctrl + T`, and closure via `Ctrl + W`.
+- **Background Isolation:** Background tabs accumulate deltas without computing Level 2 visual layout, preserving the 60 FPS budget. Sensory notifications (OSC 9 / OSC 777 / Bell) fire upon turn completion in the background.
 
-### 2.5 Modal Dialogs & Security Guardian (`ui/modal/`, `security.rs` & `ui/diff.rs`)
-- **Modal Stack (`ModalStack`):** Priority and exclusive key capture with protected focus.
-- **Containment and Confirmation Guardian (`security.rs` & `ui/modal/danger.rs`):** Deterministic risk assessment matrix (`DangerAssessment`, `RiskCategory`) intercepting destructive invocations (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`, `DROP DATABASE`, etc.), suspending the event stream in `suspended_events` until explicit confirmation via `DangerConfirmationModal` (`Enter` approves, `Esc`/`Ctrl+C` blocks and aborts).
-- **Backdrop Dimming Overlay:** Automatic visual dimming of the background (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`) with focus and attention directed to the active dialog.
-- **Generic Component `DialogSelect<T>` (`ui/modal/select.rs`):** Unified component for selection dialogs (Card #19), featuring multi-term search (title, category, description, shortcut, badge), visual category grouping, persistent scroll offset, full ergonomic navigation (`Up`/`Down`, `Ctrl+N`/`Ctrl+P`, `Ctrl+J`/`Ctrl+K`, `PageUp`/`PageDown`, `Home`/`End`), and native mouse interaction support (click-to-select and scrolling with category header offset compensation via `last_area: Cell<Rect>`).
-- **Model and Effort Selector (`ModelEffortModal`):** Single-screen interface with real-time incremental search, automatic catalog normalization (`normalize_catalog`) decoupling effort suffixes, and horizontal reasoning slider (`◀ ●──◎──● ▶`) controlled via `Left`/`Right`/`Tab`/`BackTab`.
+### 2.6 Modal Dialogs & Safety Guardian (`src/ui/modal/`)
+- **Modal Stack (`ModalStack`):** Priority and exclusive key capture with protected focus and backdrop dimming overlay.
+- **Generic Component `DialogSelect<T>` (`src/ui/modal/select.rs`):** Unified component for selection dialogs with multi-term search, category grouping, persistent scroll offset, and mouse interaction support.
+- **Model and Effort Selector (`src/ui/modal/model_effort/`):** Partitioned into `mod.rs` (state, search, and effort navigation) and `render.rs` (visual slider and catalog display).
 - **Command Palette (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
-- **Integrated Diff Viewer:** Code diff viewing and navigation with syntax highlighting for additions and removals.
+- **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
 - **Hot-Respawn Modal:** Rapid switching of models and parameters while preserving conversation UUID (`--conversation`).
-- **Session Resume Selector (`/resume`):** Conversation resumption dialog based on `DialogSelect<ModalAction>` querying session history persisted in SQLite WAL with UUID deduplication, instant search, mouse click support, and transparent hot-respawn triggering.
-- **Model Quota and Limit Panel (`/quota` via `ui/modal/usage/`):** Real-time inspection of weekly and windowed (5h) model quota limits (Gemini Flash/Pro, Claude/GPT, Gemini 4 Argon) with extraction in an isolated subprocess via `agy` CLI and POSIX process group, standardized proportional fill bar, local in-memory cache with 60-second TTL, and manual refresh support (`r`).
+- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying session history persisted in SQLite WAL with UUID deduplication, instant search, and mouse support.
+- **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
-### 2.6 Symmetric OpenCode Aesthetics, Minimalist Visuals & Clipboard Integrity (`ui/theme.rs`, `ui/cache/` & `ui/viewport.rs`)
-- **100% Continuous User Band:** Operator prompt block highlighted with full edge-to-edge background fill (`BG_USER_CONTAINER`).
-- **Minimalist Thought and Tool Visuals (Card #25):** Collapsible reasoning blocks adopt the OpenCode `+ Thought` / `- Thought` pattern with continuous vertical gutter `│ ` in `ACCENT_RUBY`. Tools and commands replace bulky badges (`[DONE]`, `[RUNNING]`) with a minimalist circular marker `●` colored by status (green, yellow, red) and structured indentation.
-- **Column 0 Alignment:** Removal of noisy `[auto]` identifiers from input title and turn footer (`▣`), aligning messages and spinner at terminal column zero.
-- **Faithful Clipboard Extraction:** Normalization and removal of decorative prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`, `"│ "`) by calculating visual offsets so terminal mouse selections copy raw text without border remnants or lateral whitespace.
-
-### 2.7 Welcome State, Context Sidebar, and 2-Column Popover (`ui/app/render.rs` & `ui/autocomplete.rs`)
-- **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission, smoothly transitioning into chat.
+### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
+- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (tab bar, input area, footer, popover), and `panes.rs` (chat viewport, welcome state, and context sidebar).
+- **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
 - **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
+- **Faithful Clipboard Extraction:** Normalization and removal of decorative prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`, `"│ "`) by calculating visual offsets so terminal mouse selections copy raw text without border remnants.
 
 ---
 
