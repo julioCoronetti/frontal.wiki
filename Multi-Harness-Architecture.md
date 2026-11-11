@@ -12,7 +12,7 @@ Frontal operates as a high-performance, asynchronous Terminal User Interface (TU
 1. **Strict Agy Isolation**: The default `agy` backend path remains 100% untouched and isolated. `BackendKind::Agy` is the default in all configurations and existing test suites.
 2. **Visual Decoupling**: The TUI rendering layer (`TabState`, `RenderCache` L1/L2, `pulldown-cmark`, `Viewport`) consumes only the canonical `StreamEvent` enum. No UI component interacts with subprocess binaries directly.
 3. **Turn-Level Lifecycle Adaptation**: While `AgyEngine` manages a long-lived persistent process with bidirectional pipes, `OpenCodeEngine` manages per-turn ephemeral process execution (`opencode run --format json --thinking`), treating clean process exits (`code == 0`) as turn completions rather than session terminations.
-4. **Mechanical Governance**: Zero comments in code, strict ceiling of 500 lines per `.rs` file, zero Clippy warnings (`-D warnings`), and 167 integration tests passing cleanly.
+4. **Mechanical Governance**: Zero comments in code, strict ceiling of 500 lines per `.rs` file, zero Clippy warnings (`-D warnings`), and 168 integration tests passing cleanly.
 
 ---
 
@@ -28,8 +28,8 @@ Internal symbols are standardized into universal Frontal abstractions and harnes
 | **Universal Config** | `BackendKind` | Enum in `src/core/config.rs`: `pub enum BackendKind { #[default] Agy, OpenCode }`. |
 | **Agy Protocol** | `AgyStreamParser` | NDJSON decoder for `agy stream-json` in `src/core/protocol/agy.rs`. |
 | **OpenCode Protocol** | `OpenCodeStreamParser` | NDJSON translator for `opencode run` in `src/core/protocol/opencode.rs`. |
-| **Agy Models** | `AgyModelCatalog` | Gemini model list and fallback catalog in `src/infra/transport/mod.rs`. |
-| **OpenCode Models** | `OpenCodeModelCatalog` | Runtime discovery via `opencode models` plus ANSI-tolerant parser in `src/infra/transport/opencode.rs`. No hand-maintained model list. |
+| **Agy Models** | `EngineConfig::default_fallback_models` | Gemini fallback list in `src/infra/transport/mod.rs`, unchanged. |
+| **OpenCode Models** | `parse_opencode_models_output` / `fetch_opencode_models` | Runtime discovery via `opencode models` plus ANSI-tolerant parser in `src/infra/transport/opencode.rs`. No hand-maintained model list. |
 
 ---
 
@@ -89,7 +89,7 @@ Internal symbols are standardized into universal Frontal abstractions and harnes
 - **Slice 1 — Protocol Partitioning & OpenCode Translator**:
   `src/core/protocol/{mod.rs, agy.rs, opencode.rs}` + tests in `tests/domains/protocol_and_cli.rs`.
 - **Slice 2 — Config, Transport & Dual Catalogs**:
-  `BackendKind` in `src/core/config.rs`, `OpenCodeModelCatalog` and binary resolvers in `src/infra/transport/{mod.rs, opencode.rs}`.
+  `BackendKind` in `src/core/config.rs`, discovery and binary resolvers in `src/infra/transport/{mod.rs, opencode.rs}`.
 - **Slice 3 — Engine & Session Dispatch**:
   `AgyEngine` & `OpenCodeEngine` in `src/infra/engine/`, `FrontalEngine` in `src/infra/session.rs`, mock tests in `tests/domains/engine_and_session/`.
 - **Slice 4 — UI & Modals**:

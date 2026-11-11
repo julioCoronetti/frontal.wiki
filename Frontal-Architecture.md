@@ -109,16 +109,16 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.9.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 167 passed tests:
+Frontal's automated test suite (version `0.9.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 168 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
 | `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
-| `tests/domains/protocol_and_cli.rs` | 20 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
+| `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
 | `tests/domains/engine_and_session/` | 15 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, and OpenCode per-turn engine. |
 | `tests/domains/cache_and_markdown.rs` | 16 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 60 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, and backdrop dimming. |
 | `tests/domains/tui_integration/` | 20 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **167 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| **Total** | **168 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
