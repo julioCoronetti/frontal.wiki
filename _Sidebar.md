@@ -19,5 +19,6 @@
 </details>
 
 * **[[Frontal-Architecture|Frontal Architecture]]**
+* **[[Multi-Harness-Architecture|Multi-Harness Architecture]]**
 * **[[Board-Roadmap|Board Roadmap]]**
 * **[[Legacy]]**
