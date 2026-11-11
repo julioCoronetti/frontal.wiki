@@ -12,7 +12,7 @@ Frontal operates as a high-performance, asynchronous Terminal User Interface (TU
 1. **Strict Agy Isolation**: The default `agy` backend path remains 100% untouched and isolated. `BackendKind::Agy` is the default in all configurations and existing test suites.
 2. **Visual Decoupling**: The TUI rendering layer (`TabState`, `RenderCache` L1/L2, `pulldown-cmark`, `Viewport`) consumes only the canonical `StreamEvent` enum. No UI component interacts with subprocess binaries directly.
 3. **Turn-Level Lifecycle Adaptation**: While `AgyEngine` manages a long-lived persistent process with bidirectional pipes, `OpenCodeEngine` manages per-turn ephemeral process execution (`opencode run --format json --thinking`), treating clean process exits (`code == 0`) as turn completions rather than session terminations.
-4. **Mechanical Governance**: Zero comments in code, strict ceiling of 500 lines per `.rs` file, zero Clippy warnings (`-D warnings`), and 164 integration tests passing cleanly.
+4. **Mechanical Governance**: Zero comments in code, strict ceiling of 500 lines per `.rs` file, zero Clippy warnings (`-D warnings`), and 167 integration tests passing cleanly.
 
 ---
 
