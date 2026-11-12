@@ -94,3 +94,13 @@ Internal symbols are standardized into universal Frontal abstractions and harnes
   `AgyEngine` & `OpenCodeEngine` in `src/infra/engine/`, `FrontalEngine` in `src/infra/session.rs`, mock tests in `tests/domains/engine_and_session/`.
 - **Slice 4 — UI & Modals**:
   `TabState` backend tracking in `src/ui/tab.rs`, `/model` harness switcher in `src/ui/modal/model_effort/`, `/quota` contextual dispatch in `src/ui/modal/usage/` and `src/ui/app/`.
+
+---
+
+## 7. History and Resume (`/resume`)
+
+- **Persistence**: at the end of each turn, consolidated blocks (`user`, `assistant`, `thought`, `tool`) are written to the `messages` table in `history.db`, with a per-tab watermark to avoid duplication.
+- **Hydration**: `hydrate_conversation` first tries the Agy transcript (`~/.gemini/antigravity-cli/brain/<id>/...`) and falls back to rebuilding the `RenderCache` from the Frontal store, covering OpenCode `ses_...` sessions without depending on third-party private formats.
+- **Backend on resume**: the `conversation_id` defines the engine (`ses_` → OpenCode, UUID → Agy); a foreign session switches the backend instead of being discarded, while model-only flows still clear incompatible ids.
+- **Title**: queries the Agy summary and falls back to the Frontal `sessions` table.
+- **Limit**: conversations started before persistence existed have no local transcript and only reopen when an Agy transcript is available.

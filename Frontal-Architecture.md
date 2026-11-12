@@ -52,7 +52,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
   - Dual implementations: `SubprocessEngine` (native binary execution) and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
 - **System Clipboard Driver (`clipboard.rs`):** Native clipboard integration via `arboard` with thread-isolated fallback and OSC 52 escape sequences.
-- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`) and JSONL transcript parser (`TranscriptBlock`).
+- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`), JSONL transcript parser (`TranscriptBlock`), and a per-conversation `messages` store used for cross-engine resume.
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
 - **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
@@ -77,7 +77,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Command Palette (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
 - **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
 - **Hot-Respawn Modal:** Rapid switching of models and parameters while preserving conversation UUID (`--conversation`).
-- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying session history persisted in SQLite WAL with UUID deduplication, instant search, and mouse support.
+- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, and history hydration from the Agy transcript or the Frontal message store.
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)

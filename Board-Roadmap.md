@@ -330,24 +330,26 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-### C. Multi-Backend Support: OpenCode Integration and Strict Agy Isolation (Card #27 - Backlog)
+### C. Multi-Backend Support: OpenCode Integration and Strict Agy Isolation (Card #27 - In Review)
 
 #### 1. Overview and Motivation
 - **Objective:** Allow Frontal to operate as a TUI harness for both Antigravity (`agy`) and OpenCode, enabling the use of multiple providers (Anthropic Claude, OpenAI, DeepSeek, etc.) and credentials already configured in the OpenCode environment.
 - **Non-Negotiable Premise:** Keep the default `agy` backend 100% isolated, intact, and free of intermediate layers that introduce regressions or risk of detection/blocking by Google.
-- **Card Status:** Backlog / Preliminary Specification (to be refined after completing active cards and consolidating current branches).
+- **Card Status:** In Review — delivered on `main` with 170 tests; pending closure and SemVer bump.
 
-#### 2. Key Planned Features
-- **Decoupled Engine Abstraction (`SessionEngine`):**
-  - Completely independent engine modules (`AgyEngine` and `OpenCodeEngine`), sharing only the internal dispatch channel `mpsc::Sender<SessionEnvelope>`.
+#### 2. Delivered Capabilities
+- **Decoupled Engine Abstraction (`FrontalEngine`):**
+  - Independent `AgyEngine` and `OpenCodeEngine` modules sharing only `mpsc::Sender<SessionEnvelope>`, with `SessionEngine` retained as a compatibility alias.
 - **On-Demand Spawning (*Lazy Spawning*):**
-  - Spawning OpenCode processes exclusively when required by the configured tab, with process group termination (`killpg`) upon session closure.
+  - Per-turn OpenCode processes spawned only when a prompt is submitted, in their own process group with pgid registration cleared on reap.
 - **Protocol Translation and Streaming:**
-  - Translating OpenCode output events into the canonical `StreamEvent` typing consumed by Frontal.
+  - `OpenCodeStreamParser` translating NDJSON into canonical `StreamEvent`, with FNV-1a `callID` mapping and a single terminal event per turn.
 - **Dynamic Model Selection (`/model`):**
-  - Presenting models in OpenCode-specific `<provider>/<model>` format without corrupting `agy` configurations or flags.
+  - Runtime catalog discovery via `opencode models` (no static list), harness toggle on `F2`/`Ctrl+H`, and `provider/model#variant` effort mapping.
+- **Resume Parity:**
+  - Per-conversation message persistence in `history.db` with Agy transcript preference, backend derived from the conversation id, and title fallback.
 - **Automated Upstream Governance:**
-  - GitHub Actions workflow to monitor new stable OpenCode releases and automatically open tracking issues.
+  - Still tracked as follow-up work (OpenCode release monitoring workflow).
 
 #### 3. Architectural Requirements and Critical Mitigations (Advisor Guidelines)
 - **Security and Deadlock-Free Permissions:**
