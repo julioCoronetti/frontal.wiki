@@ -109,7 +109,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.9.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 170 passed tests:
+Frontal's automated test suite (version `0.9.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 171 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -120,5 +120,5 @@ Frontal's automated test suite (version `0.9.1`) compiles into a single integrat
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 62 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, and backdrop dimming. |
-| `tests/domains/tui_integration/` | 20 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **170 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tui_integration/` | 21 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **171 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
