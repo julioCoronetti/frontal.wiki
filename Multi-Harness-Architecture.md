@@ -71,10 +71,10 @@ Internal symbols are standardized into universal Frontal abstractions and harnes
 ## 5. UI Integration & Modals
 
 1. **Modal `/model` (`ModelEffortModal`)**:
-   - Harness label rendered inline on the existing title row (`Select Model: [Agy]` / `[OpenCode]`), adding no vertical lines to the exact 18-row layout.
-   - Toggled exclusively via `F2` or `Ctrl+H`; bare digits remain search input.
-   - Catalog swap between the Agy list and the OpenCode discovery list, preserving each backend catalog for restoration.
-   - Effort maps to the `#variant` suffix for OpenCode and to `--effort` for Agy.
+   - Opens on a unified provider list: `antigravity` (Agy) plus every OpenCode provider derived from the discovered catalog, each with its model count.
+   - `Enter` activates the provider and scopes the model list; `Esc` on the model level returns to providers; `Esc` on providers closes the modal.
+   - Typing performs a global search across both catalogs and shows the provider right-aligned on each result; the provider column is omitted inside a provider scope.
+   - Effort maps to the `#variant` suffix for OpenCode and to `--effort` for Agy; the effort slider is hidden on the provider level.
 2. **Modal `/quota` (`UsageModal`)**:
    - Inferred from active tab `backend`:
      - `BackendKind::Agy`: Runs OAuth quota check for Google/Gemini.

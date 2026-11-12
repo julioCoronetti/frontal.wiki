@@ -345,7 +345,7 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 - **Protocol Translation and Streaming:**
   - `OpenCodeStreamParser` translating NDJSON into canonical `StreamEvent`, with FNV-1a `callID` mapping and a single terminal event per turn.
 - **Dynamic Model Selection (`/model`):**
-  - Runtime catalog discovery via `opencode models` (no static list), harness toggle on `F2`/`Ctrl+H`, and `provider/model#variant` effort mapping.
+  - Runtime catalog discovery via `opencode models` (no static list), a unified provider selector that includes Antigravity, and `provider/model#variant` effort mapping.
 - **Resume Parity:**
   - Per-conversation message persistence in `history.db` with Agy transcript preference, backend derived from the conversation id, and title fallback.
 - **Automated Upstream Governance:**
