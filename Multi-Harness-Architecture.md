@@ -75,6 +75,7 @@ Internal symbols are standardized into universal Frontal abstractions and harnes
    - `Enter` activates the provider and scopes the model list; `Esc` on the model level returns to providers; `Esc` on providers closes the modal.
    - Typing performs a global search across both catalogs and shows the provider right-aligned on each result; the provider column is omitted inside a provider scope.
    - Effort maps to the `#variant` suffix for OpenCode and to `--effort` for Agy; the effort slider is hidden on the provider level.
+   - Display names are prettified (`Antigravity`, `OpenCode Go`, `DeepSeek V4.1 Flash`) while identifiers remain lowercase slugs (`agy`, `opencode-go`, `opencode-go/deepseek-v4.1-flash`).
 2. **Modal `/quota` (`UsageModal`)**:
    - Inferred from active tab `backend`:
      - `BackendKind::Agy`: Runs OAuth quota check for Google/Gemini.
