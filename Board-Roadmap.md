@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.10.0, 194 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.11.0, 194 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -247,8 +247,8 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
-### 4.10 Context Telemetry, Semaphoric Gauge, and Compaction (/compact) (Cards #26 and #28 - In Progress)
-- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the command palette; trajectory and cache metrics remain tracked in tab state for later surfaces.
+### 4.10 Context Telemetry and Compaction (/compact) (Card #26 - v0.11.0; Card #28 - Backlog)
+- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the command palette; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
 - [ ] **Asynchronous Context Compaction (/compact - Card #28):** Asynchronous orchestration with hot-respawn preserving UUID, visual latency semaphore, and defensive clamping of tool outputs in `RenderCache`.
 
 ---
