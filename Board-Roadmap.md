@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.10.0, 175 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.10.0, 181 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -247,8 +247,8 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
-### 4.10 Context Telemetry, Semaphoric Gauge, and Compaction (/compact) (Cards #26 and #28 - Backlog)
-- [ ] **Context Telemetry in Sidebar and Footer (Card #26):** Dynamic limit resolution per model, saturation margin, and metric retention across streaming.
+### 4.10 Context Telemetry, Semaphoric Gauge, and Compaction (/compact) (Cards #26 and #28 - In Progress)
+- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and reports occupancy, remaining margin, the 75% `/compact` alert, step and turn counters, cache read reuse, and last turn duration.
 - [ ] **Asynchronous Context Compaction (/compact - Card #28):** Asynchronous orchestration with hot-respawn preserving UUID, visual latency semaphore, and defensive clamping of tool outputs in `RenderCache`.
 
 ---
