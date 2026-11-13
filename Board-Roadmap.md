@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.11.0, 194 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.11.0, 193 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -211,7 +211,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Atlas Crimson Visual Theme:** Obsidian palette with crimson and deep ruby accents, including *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
 - [x] **Centralized Welcome State & Context Sidebar:** Welcome panel with clean transition to chat and responsive sidebar displaying session metrics, context window, and tokens.
 - [x] **2-Column Autocomplete Popover:** Aligned floating menu with 8-item sliding window for local commands and files.
-- [x] **Generic Component `DialogSelect<T>` (Card #19):** Unified selection dialog with multi-term search, categories, and ergonomic navigation for `/diff`, `/respawn`, and `Ctrl+P`.
+- [x] **Generic Component `DialogSelect<T>` (Card #19):** Unified selection dialog with multi-term search, categories, and ergonomic navigation for `/diff`, `/resume`, and `Ctrl+P`.
 - [x] **Readline Shortcuts & Comfortable Editing:** Eradication of `MinimalInputStub`, native $O(1)$ editing on `ropey` with atomic extmarks, grouped undo (`Ctrl+Z`), and Readline-style navigation (`Ctrl+A`, `Ctrl+U`).
 - [x] **Unified Test Suite:** 175 automated tests across 8 hermetic domains in `tests/suite.rs` covering layout, clipboard fidelity, latency < 2ms at 60 FPS, and resize resilience.
 

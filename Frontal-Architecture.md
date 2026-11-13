@@ -76,7 +76,6 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model and Effort Selector (`src/ui/modal/model_effort/`):** Partitioned into `mod.rs` (state, search, and effort navigation) and `render.rs` (visual slider and catalog display).
 - **Command Palette (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
 - **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
-- **Hot-Respawn Modal:** Rapid switching of models and parameters while preserving conversation UUID (`--conversation`).
 - **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, and history hydration from the Agy transcript or the Frontal message store.
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
@@ -109,7 +108,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.11.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 194 passed tests:
+Frontal's automated test suite (version `0.11.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 193 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -119,6 +118,6 @@ Frontal's automated test suite (version `0.11.0`) compiles into a single integra
 | `tests/domains/cache_and_markdown.rs` | 16 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | 76 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
+| `tests/domains/tabs_and_modals/` | 75 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
 | `tests/domains/tui_integration/` | 20 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **194 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| **Total** | **193 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
