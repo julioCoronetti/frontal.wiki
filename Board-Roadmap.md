@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.10.0, 186 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.10.0, 187 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
