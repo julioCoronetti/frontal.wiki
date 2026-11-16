@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.11.0, 201 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.11.0, 202 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -336,7 +336,7 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 #### 1. Overview and Motivation
 - **Objective:** Allow Frontal to operate as a TUI harness for both Antigravity (`agy`) and OpenCode, enabling the use of multiple providers (Anthropic Claude, OpenAI, DeepSeek, etc.) and credentials already configured in the OpenCode environment.
 - **Non-Negotiable Premise:** Keep the default `agy` backend 100% isolated, intact, and free of intermediate layers that introduce regressions or risk of detection/blocking by Google.
-- **Card Status:** Done — consolidated on `main` (`v0.11.0`, verified with 201 tests across 8 hermetic domains).
+- **Card Status:** Done — consolidated on `main` (`v0.11.0`, verified with 202 tests across 8 hermetic domains).
 
 #### 2. Delivered Capabilities
 - **Decoupled Engine Abstraction (`FrontalEngine`):**

@@ -115,9 +115,9 @@ Frontal's automated test suite (version `0.11.0`) compiles into a single integra
 | `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
 | `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
 | `tests/domains/engine_and_session/` | 25 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, and OpenCode per-turn engine. |
-| `tests/domains/cache_and_markdown/` | 23 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
+| `tests/domains/cache_and_markdown/` | 24 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 75 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
 | `tests/domains/tui_integration/` | 21 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **201 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| **Total** | **202 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
