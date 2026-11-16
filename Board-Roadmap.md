@@ -226,7 +226,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
-### 4.8 Minimalist Visuals, Interactive Expansion, and Mouse Navigation in Modals (Card #25 - In Review)
+### 4.8 Minimalist Visuals, Interactive Expansion, and Mouse Navigation in Modals (Card #25 - Done)
 - [x] **Tool Sanitization and Auto-Collapse (`6d41ea6`, `9bc9ac5`):** Stripping of terminal control characters (`\r` and ANSI escapes), auto-collapsing upon execution completion, and interactive accordion toggle on left mouse click on the command line.
 - [x] **Prompt Staging Queue and Turn Barrier (`b44ed35`, `9bc9ac5`):** Buffering in `queued_prompts` and `pending_engine_prompts` integrated into `std::mem::swap` cycle between `App` and `TabState`, blocking concurrent turns and dispatching automatically on completion.
 - [x] **Unknown Slash Command Interception (`9bc9ac5`):** Interception at local TUI layer for unmapped commands starting with `/`, displaying an immediate error block without leaking to the engine subprocess.
@@ -247,9 +247,10 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
-### 4.10 Context Telemetry and Compaction (/compact) (Card #26 - v0.11.0; Card #28 - Backlog)
+### 4.10 Context Telemetry, Hardening, and Compaction (Card #26 - v0.11.0; Cards #28 & #29 - Todo)
 - [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the command palette; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
-- [ ] **Asynchronous Context Compaction (/compact - Card #28):** Asynchronous orchestration with hot-respawn preserving UUID, visual latency semaphore, and defensive clamping of tool outputs in `RenderCache`.
+- [ ] **RenderCache Clamping, Async SQLite, and Narrow-Screen Gauge (Card #28):** Defensive tool output clamping in `upsert_tool_call`, offloading synchronous external SQLite title queries out of the TUI event loop, and a compact semaphore context gauge in the footer for terminals `< 100` columns.
+- [ ] **Multi-Harness `/compact` Orchestration (Card #29):** Native `/compact` command with explicit per-backend semantics (two-phase disconnect + one-shot `agy --conversation <UUID> --print "/compact"` + hot-respawn for `BackendKind::Agy`; verified native compaction or explicit notice for `BackendKind::OpenCode`).
 
 ---
 
@@ -330,12 +331,12 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-### C. Multi-Backend Support: OpenCode Integration and Strict Agy Isolation (Card #27 - In Review)
+### C. Multi-Backend Support: OpenCode Integration and Strict Agy Isolation (Card #27 - Done)
 
 #### 1. Overview and Motivation
 - **Objective:** Allow Frontal to operate as a TUI harness for both Antigravity (`agy`) and OpenCode, enabling the use of multiple providers (Anthropic Claude, OpenAI, DeepSeek, etc.) and credentials already configured in the OpenCode environment.
 - **Non-Negotiable Premise:** Keep the default `agy` backend 100% isolated, intact, and free of intermediate layers that introduce regressions or risk of detection/blocking by Google.
-- **Card Status:** In Review — delivered on `main` with 170 tests; pending closure and SemVer bump.
+- **Card Status:** Done — consolidated on `main` (`v0.11.0`, verified with 193 tests across 8 hermetic domains).
 
 #### 2. Delivered Capabilities
 - **Decoupled Engine Abstraction (`FrontalEngine`):**
@@ -361,3 +362,37 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
   - Internal translation table from `callID` (alphanumeric strings) to `step_index: u64` to prevent visual duplication of tool cards.
 - **Strict Partitioning of Configuration and History:**
   - Key isolation in `config.toml`, disabling `strip_effort_suffix` for external models, and discriminator `backend` column in `history.db` to avoid polluting the Antigravity database.
+
+---
+
+## 6. Project Board #8 Snapshot (18 Done, 15 Todo)
+
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.11.0` (`FrontalEngine` multi-harness architecture).
+
+### Completed Milestones (`Done` — 18 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#22`, `#24`, `#25`, `#26`, `#27`.
+
+### Active `Todo` Queue (15 Cards)
+
+#### Core Visual & Navigation Priority
+1. **#38 (`order:1`, `priority:p1-high`, `area:ui`):** Visual refactoring of agent chat output (`src/ui/markdown/`, `src/ui/cache/format.rs`): remove literal backticks on inline code, apply hierarchical indentation for nested lists, add vertical spacing between blocks/headings, and align auxiliary blocks/colors with Atlas Crimson.
+2. **#39 (`order:2`, `priority:p2-medium`, `area:ui`):** OpenCode-style top navigation bar (`[ Title × ] [ + ]`) backed by a lightweight click-only hitbox registry (`render()` -> `mouse.rs`) with zero hover-polling overhead.
+
+#### Session Sync, Telemetry & Sidebar Tools
+3. **#34 (`priority:p2-medium`, `area:core`):** Unified session indexing and background synchronization across Frontal (`history.db`), `agy`, and `opencode` (`opencode session list`/`export`), including automatic tab title refresh once the engine generates a semantic title.
+4. **#35 (`priority:p2-medium`, `area:core`, `area:ui`):** Internal `/quota` global statistics subpage for OpenCode (`opencode stats --json` via `Enter` / `Esc`) and two-step session deletion in `/resume`.
+5. **#36 (`priority:p2-medium`, `area:core`, `area:ui`):** Sidebar local operator tools (zero-LLM clickable quick actions and PGID-isolated `!<cmd>` mini-executor with optional context injection).
+6. **#28 (`priority:p2-medium`, `area:core`, `area:ui`):** Defensive tool output clamping in `RenderCache::upsert_tool_call`, offloading synchronous external SQLite title lookups from the TUI event loop, and compact semaphore context gauge in the footer (`width < 100`).
+7. **#29 (`priority:p2-medium`, `area:core`, `area:ui`):** Multi-harness `/compact` orchestration (`AgyEngine` two-phase one-shot + hot-respawn vs explicit `OpenCodeEngine` semantics).
+
+#### Editor, Search, Skills & Modal Workflows
+8. **#37 (`priority:p2-medium`, `area:ui`):** Flexible prompt input box with visual word-wrap, dynamic responsive height, and volume-aware paste collapsing (`[Pasted ...]`).
+9. **#30 (`priority:p2-medium`, `area:ui`):** Incremental in-tab search and highlight over L1/L2 `RenderCache` (`Ctrl+/`).
+10. **#31 (`priority:p2-medium`, `area:core`, `area:ui`):** `@file#Lstart-Lend` context slice expansion on submission and `--file` attachment wiring in `build_opencode_args`.
+11. **#32 (`priority:p2-medium`, `area:core`, `area:ui`):** Asynchronous local `SKILL.md` discovery and `/skills` modal expansion into `PromptEditor`.
+12. **#20 (`priority:p1-high`, `area:core`, `area:ui`):** Multimodal image attachment (`Ctrl+V` via `arboard` and drag-and-drop) with structured `FrontalEngine` input contract across `Agy` and `OpenCode`.
+13. **#21 (`priority:p2-medium`, `area:ui`):** Centered Hero Welcome State (`src/ui/app/render/welcome.rs`) with quick shortcuts (`/resume`, `/model`, `/new`, `/quota`, `/diff`, `Ctrl+P`) and downward-anchored autocomplete.
+14. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
+
+#### Future Architecture RFC
+15. **#33 (`priority:p3-low`, `area:core`, `documentation`):** Architectural RFC and controlled PoC for optional ACP transport (`opencode acp` and `agy acp --stdio`) in `.agents/docs/acp_architecture.md` without altering the default `AgyEngine` path.
