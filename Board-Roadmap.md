@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.12.0, 208 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.13.0, 208 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -365,17 +365,14 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (19 Done, 14 Todo)
+## 6. Project Board #8 Snapshot (20 Done, 13 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.12.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.13.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 19 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`.
+### Completed Milestones (`Done` — 20 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
 
-### Active `Todo` Queue (14 Cards)
-
-#### Core Navigation Priority
-1. **#39 (`order:2`, `priority:p2-medium`, `area:ui`):** OpenCode-style top navigation bar (`[ Title × ] [ + ]`) backed by a lightweight click-only hitbox registry (`render()` -> `mouse.rs`) with zero hover-polling overhead.
+### Active `Todo` Queue (13 Cards)
 
 #### Session Sync, Telemetry & Sidebar Tools
 3. **#34 (`priority:p2-medium`, `area:core`):** Unified session indexing and background synchronization across Frontal (`history.db`), `agy`, and `opencode` (`opencode session list`/`export`), including automatic tab title refresh once the engine generates a semantic title.
