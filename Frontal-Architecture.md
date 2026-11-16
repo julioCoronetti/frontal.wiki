@@ -40,7 +40,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 ## 2. System Layers
 
 ### 2.1 Core Domain (`src/core/`)
-- **`stream-json` Protocol (`protocol.rs`):** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`).
+- **`stream-json` Protocol (`protocol/`):** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`) and structured `PromptPayload` (`text` + `media: Vec<MediaItem>`).
 - **Security Guardian (`security/`):** Deterministic containment matrix (`DangerAssessment`, `RiskCategory`) partitioned into `mod.rs`, `shell.rs`, and `sql.rs`. Intercepts destructive shell commands (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`) and SQL statements (`DROP DATABASE`, `TRUNCATE TABLE`), suspending the stream in `suspended_events` until explicit operator confirmation via `DangerConfirmationModal`.
 - **User Configuration (`config.rs`):** Persistent configuration loading from `~/.frontal/config.toml` for model, mode, and effort.
 
@@ -51,7 +51,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
   - Ordered teardown escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
   - Dual implementations: `SubprocessEngine` (native binary execution) and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
-- **System Clipboard Driver (`clipboard.rs`):** Native clipboard integration via `arboard` with thread-isolated fallback and OSC 52 escape sequences.
+- **System Clipboard Driver (`clipboard.rs`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
 - **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`), JSONL transcript parser (`TranscriptBlock`), and a per-conversation `messages` store used for cross-engine resume.
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
@@ -61,7 +61,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ### 2.4 Prompt Editor and Extmarks (`src/ui/editor/`)
 - **Rope-Based Buffer (`ropey`):** Fast editing without freezing on large documents, providing $O(1)$ complexity without unnecessary allocations.
-- **Atomic Semantic Tokens:** `@file` mention and `/command` pills navigated and deleted atomically without cursor mismatch.
+- **Atomic Semantic & Media Tokens:** `@file` mention, `/command`, and `[Image #N]` (`ExtmarkKind::Media` from `Ctrl+V` or drag-and-drop image paths) pills navigated and deleted atomically without cursor mismatch.
 - **Long Paste Pills:** Pastes with more than 5 lines are replaced in the visual interface with `[Pasted #id: ~N lines]`, keeping full content out of the visual buffer, re-expanded only upon sending JSON to the engine.
 
 ### 2.5 Multi-Session Single Source of Truth (`src/ui/tab.rs` & `src/ui/app/`)
@@ -80,7 +80,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
-- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, input area, footer, popover), and `panes.rs` (chat viewport, welcome state, and context sidebar).
+- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), and `panes.rs` (chat viewport, welcome state, and context sidebar).
 - **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
@@ -109,16 +109,16 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.13.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 208 passed tests:
+Frontal's automated test suite (version `0.13.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 220 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
 | `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
 | `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
-| `tests/domains/engine_and_session/` | 25 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, and OpenCode per-turn engine. |
+| `tests/domains/engine_and_session/` | 29 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, OpenCode per-turn engine, and multimodal payloads. |
 | `tests/domains/cache_and_markdown/` | 24 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
-| `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
+| `tests/domains/editor_and_history/` | 21 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
-| `tests/domains/tui_integration/` | 23 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **208 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tui_integration/` | 26 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **220 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
