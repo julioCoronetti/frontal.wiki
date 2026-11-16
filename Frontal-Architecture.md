@@ -80,7 +80,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
-- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (tab bar, input area, footer, popover), and `panes.rs` (chat viewport, welcome state, and context sidebar).
+- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, input area, footer, popover), and `panes.rs` (chat viewport, welcome state, and context sidebar).
 - **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
@@ -100,7 +100,8 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 | Subtle Borders | `BORDER_SUBTLE` | `Rgb(96, 18, 40)` (`#601228`) | Modal boxes, inputs, and dividers in deep wine. |
 | Primary Text | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | High-legibility messages and titles. |
 | Muted Text | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadata, shortcuts, collapsed thoughts, and timestamps. |
-| Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Crimson circular indicator synchronized with `ACCENT_PRIMARY` (`●`). |
+| Active Tab Surface | `TAB_ACTIVE_BG` | `Rgb(38, 22, 30)` (`#26161E`) | Elevated dark crimson-charcoal background pill for active navigation tab. |
+| Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Crimson accent constant retained for active indicator compatibility. |
 | Backdrop Dimming Background | `BACKDROP_BG` | `Color::Black` | Solid black background for modal dimming. |
 | Backdrop Dimming Text | `BACKDROP_FG` | `Color::DarkGray` | Text attenuation under active modals. |
 
@@ -108,7 +109,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.12.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 202 passed tests:
+Frontal's automated test suite (version `0.12.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 208 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -118,6 +119,6 @@ Frontal's automated test suite (version `0.12.0`) compiles into a single integra
 | `tests/domains/cache_and_markdown/` | 24 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history.rs` | 16 tests | `ropey` editor, atomic extmarks, paste pills, autocomplete, and SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | 75 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
-| `tests/domains/tui_integration/` | 21 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **202 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
+| `tests/domains/tui_integration/` | 23 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **208 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
