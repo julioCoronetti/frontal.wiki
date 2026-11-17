@@ -56,7 +56,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
 - **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
-- **Level 2 (Visual / Viewport-Dependent):** `CachedBlockLines` cache indexed by `(width, revision)`. During rendering, complexity is $O(1)$, recalculating line wraps only upon resizing or collapse toggling.
+- **Level 2 (Visual / Viewport-Dependent):** `CachedBlockLines` cache indexed by `(width, revision)`. During rendering, complexity is $O(1)$, recalculating line wraps only upon resizing or collapse toggling. User blocks (`user_format.rs`) highlight inline `[Image N]` markers in `ACCENT_HIGHLIGHT` without mid-token wrapping and render `[file] <source>` attachment footers as `ACCENT_RUBY` ` file ` badges with `TEXT_MUTED` labels (`clipboard` or filename).
 - **Intelligent Sticky Scroll (`src/ui/viewport.rs`):** Viewport automatically anchored to the bottom during continuous token streaming, unanchoring upon operator manual scroll, and re-anchoring when returning to the bottom.
 
 ### 2.4 Prompt Editor and Extmarks (`src/ui/editor/`)
@@ -109,7 +109,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.13.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 228 passed tests:
+Frontal's automated test suite (version `0.14.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 228 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |

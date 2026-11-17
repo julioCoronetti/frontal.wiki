@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.13.0, 228 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.14.0, 228 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -254,6 +254,13 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
+### 4.11 Multimodal Image Attachment & ACP Delivery (Card #20 - v0.14.0)
+- [x] **Clipboard & Drag-and-Drop Capture:** Native `Ctrl+V` / `Alt+V` / empty bracketed-paste image capture via `arboard` and bounded platform fallbacks (`wl-paste`, `xclip`, `powershell.exe` + zero-dep 24/32bpp BMP decoder), zero-dep RGBA-to-PNG encoding with dimension/CRC deduplication into `~/.frontal/cache/media/`, and bracketed-paste image path detection (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`), all offloaded from the 60 FPS `tokio::select!` loop via `spawn_blocking`.
+- [x] **Atomic Editor Extmarks & OpenCode-Style Chat Display:** Atomic `ExtmarkKind::Media` tokens (`[Image #N]`) styled in `ACCENT_RUBY` inside `PromptEditor`, preserved in chat transcripts as highlighted `[Image N]` markers with `[file] <clipboard|filename>` attachment footer lines rendered as `ACCENT_RUBY` ` file ` badges and `TEXT_MUTED` labels in `RenderCache` (`user_format.rs`).
+- [x] **Structured Multimodal Engine Delivery (`AcpEngine` & `OpenCodeEngine`):** `PromptPayload` (`text` + `media: Vec<MediaItem>`) dispatched via `AcpEngine` (`agy acp --stdio` JSON-RPC 2.0 with RFC 4648 Base64 `ImageContentBlock` and async permission auto-approval) for `BackendKind::Agy` and repeatable `--file` flags for `BackendKind::OpenCode`.
+
+---
+
 ## 5. Future Feature Specifications (RFCs & Extensibility)
 
 ### A. Process-Level Agent Routing for Subagents
@@ -365,14 +372,14 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (20 Done, 13 Todo)
+## 6. Project Board #8 Snapshot (21 Done, 12 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.13.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.14.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 20 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
+### Completed Milestones (`Done` — 21 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
 
-### Active `Todo` Queue (13 Cards)
+### Active `Todo` Queue (12 Cards)
 
 #### Session Sync, Telemetry & Sidebar Tools
 3. **#34 (`priority:p2-medium`, `area:core`):** Unified session indexing and background synchronization across Frontal (`history.db`), `agy`, and `opencode` (`opencode session list`/`export`), including automatic tab title refresh once the engine generates a semantic title.
@@ -386,9 +393,8 @@ Summary of the active backlog on [Project Board #8](https://github.com/users/jul
 9. **#30 (`priority:p2-medium`, `area:ui`):** Incremental in-tab search and highlight over L1/L2 `RenderCache` (`Ctrl+/`).
 10. **#31 (`priority:p2-medium`, `area:core`, `area:ui`):** `@file#Lstart-Lend` context slice expansion on submission and `--file` attachment wiring in `build_opencode_args`.
 11. **#32 (`priority:p2-medium`, `area:core`, `area:ui`):** Asynchronous local `SKILL.md` discovery and `/skills` modal expansion into `PromptEditor`.
-12. **#20 (`priority:p1-high`, `area:core`, `area:ui`):** Multimodal image attachment (`Ctrl+V` via `arboard` and drag-and-drop) with structured `FrontalEngine` input contract across `Agy` and `OpenCode`.
-13. **#21 (`priority:p2-medium`, `area:ui`):** Centered Hero Welcome State (`src/ui/app/render/welcome.rs`) with quick shortcuts (`/resume`, `/model`, `/new`, `/quota`, `/diff`, `Ctrl+P`) and downward-anchored autocomplete.
-14. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
+12. **#21 (`priority:p2-medium`, `area:ui`):** Centered Hero Welcome State (`src/ui/app/render/welcome.rs`) with quick shortcuts (`/resume`, `/model`, `/new`, `/quota`, `/diff`, `Ctrl+P`) and downward-anchored autocomplete.
+13. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
 
 #### Future Architecture RFC
 15. **#33 (`priority:p3-low`, `area:core`, `documentation`):** Architectural RFC and controlled PoC for optional ACP transport (`opencode acp` and `agy acp --stdio`) in `.agents/docs/acp_architecture.md` without altering the default `AgyEngine` path.
