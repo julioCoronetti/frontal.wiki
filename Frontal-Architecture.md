@@ -80,8 +80,8 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
-- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), and `panes.rs` (chat viewport, welcome state, and context sidebar).
-- **Centralized Welcome State:** Frontal header display and quick shortcuts (`/help`, `/model`, `/diff`, `Ctrl+P`) before the first submission.
+- **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, directional popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), `panes.rs` (chat viewport and context sidebar), and `welcome.rs` (centered Hero welcome state with backend badge, shortcut pills, and small-terminal fallback).
+- **Centralized Hero Welcome State:** Centered `frontal` header with version/backend badge, centered `PromptEditor`, shortcut pill grid (`/resume`, `/model`, `/new`, `/quota`, `/diff`, `Ctrl+P`), downward-anchored autocomplete popover, and graceful fallback on terminals `< 50` columns or `< 16` rows.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
 - **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
@@ -109,7 +109,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.14.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 228 passed tests:
+Frontal's automated test suite (version `0.14.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 232 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -120,5 +120,5 @@ Frontal's automated test suite (version `0.14.0`) compiles into a single integra
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history/` | 23 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
-| `tests/domains/tui_integration/` | 27 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **228 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tui_integration/` | 31 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **232 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
