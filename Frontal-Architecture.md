@@ -40,16 +40,16 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 ## 2. System Layers
 
 ### 2.1 Core Domain (`src/core/`)
-- **`stream-json` Protocol (`protocol/`):** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`) and structured `PromptPayload` (`text` + `media: Vec<MediaItem>`).
+- **`stream-json` & ACP Protocols (`protocol/`):** Full typed modeling with `serde` for NDJSON events (`init`, `step_update`, `result`, `error`), structured `PromptPayload` (`text` + `media: Vec<MediaItem>`), and JSON-RPC 2.0 ACP wire types (`protocol/acp.rs`) with RFC 4648 Base64 encoding for native `ImageContentBlock` payloads.
 - **Security Guardian (`security/`):** Deterministic containment matrix (`DangerAssessment`, `RiskCategory`) partitioned into `mod.rs`, `shell.rs`, and `sql.rs`. Intercepts destructive shell commands (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`) and SQL statements (`DROP DATABASE`, `TRUNCATE TABLE`), suspending the stream in `suspended_events` until explicit operator confirmation via `DangerConfirmationModal`.
 - **User Configuration (`config.rs`):** Persistent configuration loading from `~/.frontal/config.toml` for model, mode, and effort.
 
 ### 2.2 Infrastructure & IPC (`src/infra/`)
-- **Process Orchestration (`engine.rs` & `transport.rs`):**
+- **Process Orchestration (`engine/` & `transport/`):**
   - Line decoding via `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, preventing buffer saturation on large payloads.
   - Process group leadership via `process_group(0)` and parent death signaling via `PR_SET_PDEATHSIG(libc::SIGTERM)` on Tokio worker threads with anti-race `getppid()` validation.
   - Ordered teardown escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
-  - Dual implementations: `SubprocessEngine` (native binary execution) and `FixtureReplayEngine` (deterministic test replays).
+  - Engine implementations: `AcpEngine` (`agy acp --stdio` bidirectional JSON-RPC 2.0 with non-blocking stdin writer and auto permission/multimodal image handling), `AgyEngine` (`stream-json`), `OpenCodeEngine`, and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
 - **System Clipboard Driver (`clipboard.rs`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
 - **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`), JSONL transcript parser (`TranscriptBlock`), and a per-conversation `messages` store used for cross-engine resume.
@@ -109,16 +109,16 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.13.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 223 passed tests:
+Frontal's automated test suite (version `0.13.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 228 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
 | `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
 | `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
-| `tests/domains/engine_and_session/` | 29 tests | `agy` subprocess, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, OpenCode per-turn engine, and multimodal payloads. |
+| `tests/domains/engine_and_session/` | 34 tests | `agy` subprocess, `agy acp --stdio` multimodal engine, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, OpenCode per-turn engine, and multimodal payloads. |
 | `tests/domains/cache_and_markdown/` | 24 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history/` | 23 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
 | `tests/domains/tui_integration/` | 27 tests | OpenCode layout, Atlas Crimson theme, welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **223 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| **Total** | **228 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
