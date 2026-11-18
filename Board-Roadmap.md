@@ -190,7 +190,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] Background tab isolation: inactive sessions accumulate AST without computing visual layout (Level 2).
 - [x] Floating modal dialog stack atop overlay primitive with translucent backdrop and exclusive focus.
 - [x] Model and parameter switching modal via **hot-respawn** (`--conversation <UUID>`).
-- [x] Fast command palette (`Ctrl+P`).
+- [x] Fast commands modal (`Ctrl+P`).
 - [x] Integrated diff viewer based on tool deltas and on-demand inspection.
 - [x] Sensory notifications (terminal bell and OSC 9 / OSC 777).
 
@@ -206,7 +206,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Vertical Symmetry and Indentation:** Uniform 3-column indentation for assistant, reasoning (`thought`), tool, and error blocks, visually aligning text columns with user `" ┃ "` margin.
 - [x] **Discreet Turn Summary:** Minimalist inline telemetry at the footer of each completed turn (`▣ <mode> · <model> · <duration> · <tok/s>`), powered by the `TurnMeta` contract.
 - [x] **Single-Screen `/model` Modal with Slider:** Real-time search with automatic catalog normalization (`normalize_catalog`) and horizontal reasoning effort slider (`◀ ●──◎──● ▶`) controlled via `Left`/`Right`/`Tab`/`BackTab`.
-- [x] **Clean Bipartite Footer:** Current working directory (`cwd_display`) on the left and priority shortcut (`Ctrl+P: Palette`) on the right, eliminating hash identifiers and redundant shortcuts.
+- [x] **Clean Bipartite Footer:** Current working directory (`cwd_display`) on the left and priority shortcut (`Ctrl+P: Commands`) on the right, eliminating hash identifiers and redundant shortcuts.
 - [x] **Clipboard Extraction Fidelity:** Precise and ordered removal of visual prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`), guaranteeing clean text copy without box-drawing residue or trimmed characters.
 - [x] **Atlas Crimson Visual Theme:** Obsidian palette with crimson and deep ruby accents, including *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
 - [x] **Centralized Welcome State & Context Sidebar:** Welcome panel with clean transition to chat and responsive sidebar displaying session metrics, context window, and tokens.
@@ -248,7 +248,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 ---
 
 ### 4.10 Context Telemetry, Hardening, and Compaction (Card #26 - v0.11.0; Cards #28 & #29 - Todo)
-- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the command palette; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
+- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the commands modal; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
 - [ ] **RenderCache Clamping, Async SQLite, and Narrow-Screen Gauge (Card #28):** Defensive tool output clamping in `upsert_tool_call`, offloading synchronous external SQLite title queries out of the TUI event loop, and a compact semaphore context gauge in the footer for terminals `< 100` columns.
 - [ ] **Multi-Harness `/compact` Orchestration (Card #29):** Native `/compact` command with explicit per-backend semantics (two-phase disconnect + one-shot `agy --conversation <UUID> --print "/compact"` + hot-respawn for `BackendKind::Agy`; verified native compaction or explicit notice for `BackendKind::OpenCode`).
 
@@ -261,7 +261,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ### 4.12 Centralized Hero Welcome State (Card #21 - v0.15.0)
 - [x] **Hero Layout & Atlas Gem Wordmark (`src/ui/app/render/welcome.rs`):** Vertically and horizontally centered Hero welcome layout keeping top tab bar and bottom-right version footer pinned, rendering a 4-row `Frontal` OpenCode-style half-block logo (`35×4`) with Atlas Crimson vertical gradient and a contrast-lifted `6×6` truecolor Atlas Gem in place of `"o"`.
-- [x] **Under-Input Meta Bar & Directional Autocomplete:** `cwd_display` and `Ctrl+P: Palette` anchored directly beneath the centered `PromptEditor`, downward-anchored `AutocompletePopover` with dynamic `max_visible` clamping to terminal bounds, immediate transition to standard layout on first submit across `Agy` and `OpenCode`, and graceful compact fallback below `50×16`.
+- [x] **Under-Input Meta Bar & Directional Autocomplete:** `cwd_display` and `Ctrl+P: Commands` anchored directly beneath the centered `PromptEditor`, downward-anchored `AutocompletePopover` with dynamic `max_visible` clamping to terminal bounds, immediate transition to standard layout on first submit across `Agy` and `OpenCode`, and graceful compact fallback below `50×16`.
 
 ---
 

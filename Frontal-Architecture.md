@@ -14,7 +14,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 |                                                                                       |
 |   +-------------------+       +--------------------+       +----------------------+   |
 |   |  PromptEditor     |       |  RenderCache (L2)  |       |  ModalStack          |   |
-|   |  (Ropey + Extmark)|       |  (MessageBlock AST)|       |  (Palette, Model, ..)|   |
+|   |  (Ropey + Extmark)|       |  (MessageBlock AST)|       |  (Commands, Model, ..)|   |
 |   +---------+---------+       +---------+----------+       +----------+-----------+   |
 |             |                           |                             |               |
 |             v                           v                             v               |
@@ -74,14 +74,14 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Modal Stack (`ModalStack`):** Priority and exclusive key capture with protected focus and backdrop dimming overlay.
 - **Generic Component `DialogSelect<T>` (`src/ui/modal/select.rs`):** Unified component for selection dialogs with multi-term search, category grouping, persistent scroll offset, and mouse interaction support.
 - **Model and Effort Selector (`src/ui/modal/model_effort/`):** Partitioned into `mod.rs` (state, search, and effort navigation) and `render.rs` (visual slider and catalog display).
-- **Command Palette (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
+- **Commands Modal (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
 - **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
 - **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, and history hydration from the Agy transcript or the Frontal message store.
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
 - **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, directional popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), `panes.rs` (chat viewport and context sidebar), and `welcome.rs` (centered Hero welcome state with backend badge, shortcut pills, and small-terminal fallback).
-- **Centralized Hero Welcome State:** 4-row OpenCode-style half-block `Frontal` logo (`35×4`) with clean Atlas Crimson vertical gradient, contrast-lifted 6×6 truecolor half-block Atlas Gem replacing `"o"`, centered `PromptEditor` with `cwd` and `Ctrl+P: Palette` directly beneath it, bottom-right version footer, downward-anchored autocomplete popover, and graceful fallback on terminals `< 50` columns or `< 16` rows.
+- **Centralized Hero Welcome State:** 4-row OpenCode-style half-block `Frontal` logo (`35×4`) with clean Atlas Crimson vertical gradient, contrast-lifted 6×6 truecolor half-block Atlas Gem replacing `"o"`, centered `PromptEditor` with `cwd` and `Ctrl+P: Commands` directly beneath it, bottom-right version footer, downward-anchored autocomplete popover, and graceful fallback on terminals `< 50` columns or `< 16` rows.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
 - **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
