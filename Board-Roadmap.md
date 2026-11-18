@@ -265,7 +265,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ### 4.13 Double-Esc Turn Interruption & Command Cleanup (Card #40)
 - [x] **Removal of `/interrupt` & `Ctrl+C` Turn Coupling:** Removed `/interrupt` from autocomplete, `/help`, and `CommandsModal`, and decoupled active-turn interruption from `Ctrl+C` (retaining selection copy, input clear, and double-`Ctrl+C` quit).
-- [x] **Double-`Esc` State Machine & 60 FPS Expiry:** Per-tab `esc_armed_at` timestamp with `INTERRUPT_ARM_TIMEOUT` (`1500 ms`), strict `Esc` precedence (modals -> popover -> selections -> arm/confirm), automatic ticker expiration, and `Thinking...  esc again to interrupt` hint in `TEXT_INTERRUPT_HINT` with narrow-width fallbacks.
+- [x] **Double-`Esc` State Machine & 60 FPS Expiry:** Per-tab `esc_armed_at` timestamp with `INTERRUPT_ARM_TIMEOUT` (`1500 ms`), strict `Esc` precedence (modals -> popover -> selections -> arm/confirm), automatic ticker expiration, `Thinking...  esc again to interrupt` hint in `TEXT_INTERRUPT_HINT` with narrow-width fallbacks, and a muted `Prompt interrupted` turn-footer block (`BlockKind::Interrupted` in `TEXT_MUTED`).
 
 ---
 
