@@ -20,8 +20,8 @@ The project goal is to build a fast, responsive, and deterministic harness, comb
   - [[OpenCode-UI]]: Technical dossier of the TUI interface (SolidJS + OpenTUI, 28 Context Providers, flexbox viewport, extmarks in prompt, autocomplete, 33 themes, keymap, and diff viewer).
 
 ### Official Frontal Architecture
-- **[[Frontal-Architecture]]**: Technical dossier of the Rust implementation (v0.16.0), module topology, 60 FPS L2 cache, multi-session tab management, modals, Atlas Crimson visual theme, and unified suite with 236 tests across 8 domains.
+- **[[Frontal-Architecture]]**: Technical dossier of the Rust implementation (v0.17.0), module topology, 60 FPS L2 cache, multi-session tab management, modals, Atlas Crimson visual theme, and unified suite with 249 tests across 8 domains.
 
 ### Project and Planning
-- [[Board-Roadmap]]: Architectural planning, official Rust technology stack, decision matrix, consolidated capabilities (v0.16.0, 236 tests), and continuous evolution via Project Board cards.
+- [[Board-Roadmap]]: Architectural planning, official Rust technology stack, decision matrix, consolidated capabilities (v0.17.0, 249 tests), and continuous evolution via Project Board cards.
 - [[Legacy]]: Record and documentation of the v0.1 prototype (Python / Textual).

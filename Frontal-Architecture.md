@@ -52,10 +52,10 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
   - Engine implementations: `AcpEngine` (`agy acp --stdio` bidirectional JSON-RPC 2.0 with non-blocking stdin writer and auto permission/multimodal image handling), `AgyEngine` (`stream-json`), `OpenCodeEngine`, and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
 - **System Clipboard Driver (`clipboard.rs`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
-- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with RAII `Drop` synchronous flush for command history (`PromptHistory`), JSONL transcript parser (`TranscriptBlock`), and a per-conversation `messages` store used for cross-engine resume.
+- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with dedicated background worker (`worker.rs`), RAII `Drop` and shutdown flush (`PromptHistory`), non-blocking external `conversation_summaries.db` cache with `custom_title` preservation, JSONL transcript parser (`TranscriptBlock`), and per-conversation message/telemetry storage (`messages.rs`, `telemetry.rs`) for cross-engine resume.
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
-- **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line.
+- **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line. Defensive `clamp_tool_output` bounds tool outputs to 100 head + 50 tail lines and 2,048 UTF-8 chars per line using $O(1)$ streaming memory.
 - **Level 2 (Visual / Viewport-Dependent):** `CachedBlockLines` cache indexed by `(width, revision)`. During rendering, complexity is $O(1)$, recalculating line wraps only upon resizing or collapse toggling. User blocks (`user_format.rs`) highlight inline `[Image N]` markers in `ACCENT_HIGHLIGHT` without mid-token wrapping and render `[file] <source>` attachment footers as `ACCENT_RUBY` ` file ` badges with `TEXT_MUTED` labels (`clipboard` or filename).
 - **Intelligent Sticky Scroll (`src/ui/viewport.rs`):** Viewport automatically anchored to the bottom during continuous token streaming, unanchoring upon operator manual scroll, and re-anchoring when returning to the bottom.
 
@@ -83,7 +83,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, directional popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), `panes.rs` (chat viewport and context sidebar), and `welcome.rs` (centered Hero welcome state with backend badge, shortcut pills, and small-terminal fallback).
 - **Centralized Hero Welcome State:** 4-row OpenCode-style half-block `Frontal` logo (`35×4`) with clean Atlas Crimson vertical gradient, contrast-lifted 6×6 truecolor half-block Atlas Gem replacing `"o"`, centered `PromptEditor` with `cwd` and `Ctrl+P: Commands` directly beneath it, bottom-right version footer, downward-anchored autocomplete popover, and graceful fallback on terminals `< 50` columns or `< 16` rows.
 - **Double-`Esc` Turn Interruption (`TabState::esc_armed_at`):** Pressing `Esc` during an active turn (after closing popovers/clearing selections) arms a 1500 ms confirmation window (`esc again to interrupt` rendered in `TEXT_INTERRUPT_HINT` beside `Thinking...`, adapting gracefully on narrow terminals and expiring automatically on the 60 FPS ticker); a second `Esc` within the window aborts the active turn, consolidates partial output, appends a muted `Prompt interrupted` footer block (`BlockKind::Interrupted` in `TEXT_MUTED`), and clears queued prompts.
-- **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
+- **Responsive Context Sidebar & Narrow-Screen Footer Gauge:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying token count, semaphore indicator (`●` Green `< 50%`, Yellow `50%..75%`, Red `>= 75%`), usage percentage, and compaction threshold (`ModelSpec::semaphore`); when the sidebar is hidden (`width < 100` or toggled off via `Ctrl+B`/`/sidebar`), the footer renders a compact semaphore gauge (`● X% (used/threshold)`) beside `Ctrl+P: Commands`.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
 - **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
 - **Faithful Clipboard Extraction:** Normalization and removal of decorative prefixes (`"   ▎ "`, `"   ! "`, `"     "`, `" ┃ "`, `"   "`, `"│ "`) by calculating visual offsets so terminal mouse selections copy raw text without border remnants.
@@ -111,16 +111,16 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.16.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 236 passed tests:
+Frontal's automated test suite (version `0.17.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 249 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
 | `tests/domains/architecture.rs` | 4 tests | Architectural mechanical invariants (500-line ceiling, zero comments, adversarial matrix, and metadata synchronization). |
 | `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` protocol, NDJSON, 16MB buffer, CLI flags, and `--version` / `-V`. |
 | `tests/domains/engine_and_session/` | 34 tests | `agy` subprocess, `agy acp --stdio` multimodal engine, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, OpenCode per-turn engine, and multimodal payloads. |
-| `tests/domains/cache_and_markdown/` | 24 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
+| `tests/domains/cache_and_markdown/` | 28 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
-| `tests/domains/editor_and_history/` | 23 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
+| `tests/domains/editor_and_history/` | 29 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
-| `tests/domains/tui_integration/` | 35 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, double-`Esc` interruption, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **236 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tui_integration/` | 38 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, double-`Esc` interruption, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **249 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
