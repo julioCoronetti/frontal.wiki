@@ -82,6 +82,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
 - **Decomposed Render Pipeline:** Partitioned into `mod.rs` (layout split and coordinator), `chrome.rs` (OpenCode-style tab bar with `HitRegion` click targets, hover-only `×` close, `+` new tab, footer, directional popover), `input.rs` (input box with `ACCENT_RUBY` media extmarks and selection highlighting), `panes.rs` (chat viewport and context sidebar), and `welcome.rs` (centered Hero welcome state with backend badge, shortcut pills, and small-terminal fallback).
 - **Centralized Hero Welcome State:** 4-row OpenCode-style half-block `Frontal` logo (`35×4`) with clean Atlas Crimson vertical gradient, contrast-lifted 6×6 truecolor half-block Atlas Gem replacing `"o"`, centered `PromptEditor` with `cwd` and `Ctrl+P: Commands` directly beneath it, bottom-right version footer, downward-anchored autocomplete popover, and graceful fallback on terminals `< 50` columns or `< 16` rows.
+- **Double-`Esc` Turn Interruption (`TabState::esc_armed_at`):** Pressing `Esc` during an active turn (after closing popovers/clearing selections) arms a 1500 ms confirmation window (`esc again to interrupt` rendered in `TEXT_INTERRUPT_HINT` beside `Thinking...`, adapting gracefully on narrow terminals and expiring automatically on the 60 FPS ticker); a second `Esc` within the window aborts the active turn, consolidates partial output, and clears queued prompts.
 - **Responsive Context Sidebar:** Dynamic two-column layout activated on wide terminals ($\ge 100$ columns), displaying active session identifier, token count, context window usage percentage bar, and workspace path.
 - **Floating Scroll Indicator:** Ephemeral `" ▼ Scroll to bottom "` button rendered with a clearing layer over the chat upon manual viewport unanchoring.
 - **2-Column Autocomplete Popover:** Floating menu in two aligned columns (command + functional description) and a sliding scroll window for long lists (`> 8` items).
@@ -104,12 +105,13 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 | Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Crimson accent constant retained for active indicator compatibility. |
 | Backdrop Dimming Background | `BACKDROP_BG` | `Color::Black` | Solid black background for modal dimming. |
 | Backdrop Dimming Text | `BACKDROP_FG` | `Color::DarkGray` | Text attenuation under active modals. |
+| Interrupt Confirmation Hint | `TEXT_INTERRUPT_HINT` | `ACCENT_HIGHLIGHT` (`#FF3B50`) | High-contrast warning hint (`esc again to interrupt`) beside `Thinking...` when double-`Esc` is armed. |
 
 ---
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.15.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 232 passed tests:
+Frontal's automated test suite (version `0.15.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 236 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -120,5 +122,5 @@ Frontal's automated test suite (version `0.15.1`) compiles into a single integra
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
 | `tests/domains/editor_and_history/` | 23 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
 | `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
-| `tests/domains/tui_integration/` | 31 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **232 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| `tests/domains/tui_integration/` | 35 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, double-`Esc` interruption, context sidebar, 2-column popover, and adversarial dimensions. |
+| **Total** | **236 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
