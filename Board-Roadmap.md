@@ -380,12 +380,12 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (22 Done, 11 Todo)
+## 6. Project Board #8 Snapshot (23 Done, 11 Todo)
 
 Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.15.1` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 22 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
+### Completed Milestones (`Done` — 23 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`, `#40`.
 
 ### Active `Todo` Queue (11 Cards)
 
