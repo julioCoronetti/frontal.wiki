@@ -111,7 +111,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.15.1`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 236 passed tests:
+Frontal's automated test suite (version `0.16.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 236 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |

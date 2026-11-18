@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.15.1, 236 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.16.0, 236 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -263,7 +263,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Hero Layout & Atlas Gem Wordmark (`src/ui/app/render/welcome.rs`):** Vertically and horizontally centered Hero welcome layout keeping top tab bar and bottom-right version footer pinned, rendering a 4-row `Frontal` OpenCode-style half-block logo (`35×4`) with Atlas Crimson vertical gradient and a contrast-lifted `6×6` truecolor Atlas Gem in place of `"o"`.
 - [x] **Under-Input Meta Bar & Directional Autocomplete:** `cwd_display` and `Ctrl+P: Commands` anchored directly beneath the centered `PromptEditor`, downward-anchored `AutocompletePopover` with dynamic `max_visible` clamping to terminal bounds, immediate transition to standard layout on first submit across `Agy` and `OpenCode`, and graceful compact fallback below `50×16`.
 
-### 4.13 Double-Esc Turn Interruption & Command Cleanup (Card #40)
+### 4.13 Double-Esc Turn Interruption & Command Cleanup (Card #40 - v0.16.0)
 - [x] **Removal of `/interrupt` & `Ctrl+C` Turn Coupling:** Removed `/interrupt` from autocomplete, `/help`, and `CommandsModal`, and decoupled active-turn interruption from `Ctrl+C` (retaining selection copy, input clear, and double-`Ctrl+C` quit).
 - [x] **Double-`Esc` State Machine & 60 FPS Expiry:** Per-tab `esc_armed_at` timestamp with `INTERRUPT_ARM_TIMEOUT` (`1500 ms`), strict `Esc` precedence (modals -> popover -> selections -> arm/confirm), automatic ticker expiration, `Thinking...  esc again to interrupt` hint in `TEXT_INTERRUPT_HINT` with narrow-width fallbacks, and a muted `Prompt interrupted` turn-footer block (`BlockKind::Interrupted` in `TEXT_MUTED`).
 
@@ -382,7 +382,7 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ## 6. Project Board #8 Snapshot (23 Done, 11 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.15.1` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.16.0` (`FrontalEngine` multi-harness architecture).
 
 ### Completed Milestones (`Done` — 23 Cards)
 - `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`, `#40`.
