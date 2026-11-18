@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.14.0, 232 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.15.0, 232 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -259,6 +259,10 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Atomic Editor Extmarks & OpenCode-Style Chat Display:** Atomic `ExtmarkKind::Media` tokens (`[Image #N]`) styled in `ACCENT_RUBY` inside `PromptEditor`, preserved in chat transcripts as highlighted `[Image N]` markers with `[file] <clipboard|filename>` attachment footer lines rendered as `ACCENT_RUBY` ` file ` badges and `TEXT_MUTED` labels in `RenderCache` (`user_format.rs`).
 - [x] **Structured Multimodal Engine Delivery (`AcpEngine` & `OpenCodeEngine`):** `PromptPayload` (`text` + `media: Vec<MediaItem>`) dispatched via `AcpEngine` (`agy acp --stdio` JSON-RPC 2.0 with RFC 4648 Base64 `ImageContentBlock` and async permission auto-approval) for `BackendKind::Agy` and repeatable `--file` flags for `BackendKind::OpenCode`.
 
+### 4.12 Centralized Hero Welcome State (Card #21 - v0.15.0)
+- [x] **Hero Layout & Atlas Gem Wordmark (`src/ui/app/render/welcome.rs`):** Vertically and horizontally centered Hero welcome layout keeping top tab bar and bottom-right version footer pinned, rendering a 4-row `Frontal` OpenCode-style half-block logo (`35×4`) with Atlas Crimson vertical gradient and a contrast-lifted `6×6` truecolor Atlas Gem in place of `"o"`.
+- [x] **Under-Input Meta Bar & Directional Autocomplete:** `cwd_display` and `Ctrl+P: Palette` anchored directly beneath the centered `PromptEditor`, downward-anchored `AutocompletePopover` with dynamic `max_visible` clamping to terminal bounds, immediate transition to standard layout on first submit across `Agy` and `OpenCode`, and graceful compact fallback below `50×16`.
+
 ---
 
 ## 5. Future Feature Specifications (RFCs & Extensibility)
@@ -372,14 +376,14 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (21 Done, 12 Todo)
+## 6. Project Board #8 Snapshot (22 Done, 11 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.14.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.15.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 21 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
+### Completed Milestones (`Done` — 22 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#38`, `#39`.
 
-### Active `Todo` Queue (12 Cards)
+### Active `Todo` Queue (11 Cards)
 
 #### Session Sync, Telemetry & Sidebar Tools
 3. **#34 (`priority:p2-medium`, `area:core`):** Unified session indexing and background synchronization across Frontal (`history.db`), `agy`, and `opencode` (`opencode session list`/`export`), including automatic tab title refresh once the engine generates a semantic title.
@@ -393,8 +397,7 @@ Summary of the active backlog on [Project Board #8](https://github.com/users/jul
 9. **#30 (`priority:p2-medium`, `area:ui`):** Incremental in-tab search and highlight over L1/L2 `RenderCache` (`Ctrl+/`).
 10. **#31 (`priority:p2-medium`, `area:core`, `area:ui`):** `@file#Lstart-Lend` context slice expansion on submission and `--file` attachment wiring in `build_opencode_args`.
 11. **#32 (`priority:p2-medium`, `area:core`, `area:ui`):** Asynchronous local `SKILL.md` discovery and `/skills` modal expansion into `PromptEditor`.
-12. **#21 (`priority:p2-medium`, `area:ui`):** Centered Hero Welcome State (`src/ui/app/render/welcome.rs`) with quick shortcuts (`/resume`, `/model`, `/new`, `/quota`, `/diff`, `Ctrl+P`) and downward-anchored autocomplete.
-13. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
+12. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
 
 #### Future Architecture RFC
 15. **#33 (`priority:p3-low`, `area:core`, `documentation`):** Architectural RFC and controlled PoC for optional ACP transport (`opencode acp` and `agy acp --stdio`) in `.agents/docs/acp_architecture.md` without altering the default `AgyEngine` path.
