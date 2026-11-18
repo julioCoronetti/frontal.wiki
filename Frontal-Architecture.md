@@ -76,7 +76,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model and Effort Selector (`src/ui/modal/model_effort/`):** Partitioned into `mod.rs` (state, search, and effort navigation) and `render.rs` (visual slider and catalog display).
 - **Commands Modal (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
 - **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
-- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, and history hydration from the Agy transcript or the Frontal message store.
+- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, pre-spawn model/effort/telemetry hydration (`hydrate_session_blocking`, `transcript::load_usage`, `opencode::load_usage`) with backend compatibility guards and isolated `user_config`, and history hydration from the Agy transcript or the Frontal message store.
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
@@ -111,7 +111,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.17.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 249 passed tests:
+Frontal's automated test suite (version `0.18.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 255 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
@@ -120,7 +120,7 @@ Frontal's automated test suite (version `0.17.0`) compiles into a single integra
 | `tests/domains/engine_and_session/` | 34 tests | `agy` subprocess, `agy acp --stdio` multimodal engine, POSIX `setpgid`/`killpg` isolation, replay, MPSC multiplexing, OpenCode per-turn engine, and multimodal payloads. |
 | `tests/domains/cache_and_markdown/` | 28 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect` highlighting, and tool cards. |
 | `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, clean selection, UTF-8 word-wrap, OSC 52, and sensory notifications. |
-| `tests/domains/editor_and_history/` | 29 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | 79 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
+| `tests/domains/editor_and_history/` | 31 tests | `ropey` editor, atomic extmarks, paste pills, clipboard PNG media, autocomplete, and SQLite WAL. |
+| `tests/domains/tabs_and_modals/` | 83 tests | Tab lifecycle, background streaming, modals, diff viewer, DialogSelect, backdrop dimming, and context telemetry retention. |
 | `tests/domains/tui_integration/` | 38 tests | OpenCode layout, Atlas Crimson theme, Hero welcome state, double-`Esc` interruption, context sidebar, 2-column popover, and adversarial dimensions. |
-| **Total** | **249 tests** | **100% passed, zero clippy warnings, zero comments in code.** |
+| **Total** | **255 tests** | **100% passed, zero clippy warnings, zero comments in code.** |

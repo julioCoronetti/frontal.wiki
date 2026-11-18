@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.17.0, 249 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.18.0, 255 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -247,9 +247,10 @@ Frontal's architecture is organized into modular capability domains, evolving in
 
 ---
 
-### 4.10 Context Telemetry, Hardening, and Compaction (Cards #26 & #28 - v0.17.0; Card #29 - Todo)
+### 4.10 Context Telemetry, Hardening, and Compaction (Cards #26 & #28 - v0.17.0; Card #41 - v0.18.0; Card #29 - Todo)
 - [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the commands modal; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
 - [x] **RenderCache Clamping, Async SQLite, and Semaphore Gauge (Card #28):** O(1)-memory `clamp_tool_output` (100 head + 50 tail lines, 2048-char per-line cap) applied in `upsert_tool_call` and `push_historical_tool_call`; synchronous external `conversation_summaries.db` lookups offloaded to `PromptHistory`'s background worker (`worker.rs`) with in-memory `agent_cache`, `custom_title` preservation across `/resume` and turn completions, and `500ms`/`5000ms` busy timeouts; compact semaphore context gauge (`ModelSpec::semaphore`: Green `< 50%`, Yellow `50%..75%`, Red `>= 75%`) shared across the sidebar and narrow-screen/hidden-sidebar footer (`● X% (used/threshold)`).
+- [x] **Pre-Spawn `/resume` Model, Effort, and Transcript Telemetry Restoration (Card #41):** Symmetric `transcript::parse_transcript_telemetry` / `load_usage` extractor for `agy` `PLANNER_RESPONSE` entries (`model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, deduplicated `step_index`, turns), `EngineConfig::split_model_effort`, unified `hydrate_session_blocking` executed prior to `create_subprocess_session`, backend-compatible model/effort inheritance that isolates global `user_config` on `/resume`, and stale local telemetry reconciliation against newer external `agy` / `opencode` runs.
 - [ ] **Multi-Harness `/compact` Orchestration (Card #29):** Native `/compact` command with explicit per-backend semantics (two-phase disconnect + one-shot `agy --conversation <UUID> --print "/compact"` + hot-respawn for `BackendKind::Agy`; verified native compaction or explicit notice for `BackendKind::OpenCode`).
 
 ---
@@ -380,12 +381,12 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (24 Done, 10 Todo)
+## 6. Project Board #8 Snapshot (25 Done, 10 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.17.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.18.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 24 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#38`, `#39`, `#40`.
+### Completed Milestones (`Done` — 25 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#38`, `#39`, `#40`, `#41`.
 
 ### Active `Todo` Queue (10 Cards)
 
