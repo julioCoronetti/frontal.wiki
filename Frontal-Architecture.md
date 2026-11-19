@@ -51,7 +51,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
   - Ordered teardown escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
   - Engine implementations: `AcpEngine` (`agy acp --stdio` bidirectional JSON-RPC 2.0 with non-blocking stdin writer and auto permission/multimodal image handling), `AgyEngine` (`stream-json`), `OpenCodeEngine`, and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
-- **System Clipboard Driver (`clipboard.rs`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
+- **System Clipboard Driver (`clipboard/`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
 - **Persistence & History (`history/`):** Embedded SQLite in WAL mode with dedicated background worker (`worker.rs`), partitioned session store (`sessions.rs`), external Agy/OpenCode synchronization (`sync.rs`), RAII `Drop` and shutdown flush (`PromptHistory`), unified `sessions` index (`backend` and monotonic `TitleSource`), non-blocking external `conversation_summaries.db` and `opencode.db` (`session_v2` / `session_message`) caches with `custom_title` preservation, JSONL transcript parser (`TranscriptBlock`), and per-conversation message/telemetry storage (`messages.rs`, `telemetry.rs`) for cross-engine resume.
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
