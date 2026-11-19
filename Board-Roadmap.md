@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.19.0, 262 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.20.0, 276 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -211,7 +211,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Atlas Crimson Visual Theme:** Obsidian palette with crimson and deep ruby accents, including *Backdrop Dimming Overlay* (`BACKDROP_BG`, `BACKDROP_FG`, `Modifier::DIM`).
 - [x] **Centralized Welcome State & Context Sidebar:** Welcome panel with clean transition to chat and responsive sidebar displaying session metrics, context window, and tokens.
 - [x] **2-Column Autocomplete Popover:** Aligned floating menu with 8-item sliding window for local commands and files.
-- [x] **Generic Component `DialogSelect<T>` (Card #19):** Unified selection dialog with multi-term search, categories, and ergonomic navigation for `/diff`, `/resume`, and `Ctrl+P`.
+- [x] **Generic Component `DialogSelect<T>` (Card #19):** Unified selection dialog with multi-term search, categories, and ergonomic navigation for `/resume` and `Ctrl+P`.
 - [x] **Readline Shortcuts & Comfortable Editing:** Eradication of `MinimalInputStub`, native $O(1)$ editing on `ropey` with atomic extmarks, grouped undo (`Ctrl+Z`), and Readline-style navigation (`Ctrl+A`, `Ctrl+U`).
 - [x] **Unified Test Suite:** 175 automated tests across 8 hermetic domains in `tests/suite.rs` covering layout, clipboard fidelity, latency < 2ms at 60 FPS, and resize resilience.
 
@@ -248,7 +248,7 @@ Frontal's architecture is organized into modular capability domains, evolving in
 ---
 
 ### 4.10 Context Telemetry, Hardening, and Compaction (Cards #26 & #28 - v0.17.0; Card #41 - v0.18.0; Card #29 - Todo)
-- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B`, `/sidebar`, or the commands modal; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
+- [x] **Context Telemetry in Sidebar (Card #26):** `ModelSpec` resolution ordered as engine `init`/`step_update`/`result` metadata, then `[context_windows]` overrides in `~/.frontal/config.toml`, then provider-family heuristics, with an explicit open-window fallback that never fabricates percentages. The sidebar retains the last valid snapshot across submissions, streaming deltas, errors, and tab swaps, consolidating usage at `result`, and presents an OpenCode-style minimal panel starting below the top divider, separated from the prompt column by a fixed gap and aligned with the same right edge as the input, divider, and footer shortcut (Context, grouped token count, used percentage, explicit window-unknown fallback, dedicated panel background), which the operator can hide through `Ctrl+B` or the commands modal; trajectory and cache metrics remain tracked in tab state for later surfaces. Telemetry snapshots, resumed OpenCode usage, and per-turn footer metadata are persisted so `/resume` restores tokens, percentage, model, duration, and rate, and model identifiers are sanitized at config ingress, engine arguments, and labels.
 - [x] **RenderCache Clamping, Async SQLite, and Semaphore Gauge (Card #28):** O(1)-memory `clamp_tool_output` (100 head + 50 tail lines, 2048-char per-line cap) applied in `upsert_tool_call` and `push_historical_tool_call`; synchronous external `conversation_summaries.db` lookups offloaded to `PromptHistory`'s background worker (`worker.rs`) with in-memory `agent_cache`, `custom_title` preservation across `/resume` and turn completions, and `500ms`/`5000ms` busy timeouts; compact semaphore context gauge (`ModelSpec::semaphore`: Green `< 50%`, Yellow `50%..75%`, Red `>= 75%`) shared across the sidebar and narrow-screen/hidden-sidebar footer (`● X% (used/threshold)`).
 - [x] **Pre-Spawn `/resume` Model, Effort, and Transcript Telemetry Restoration (Card #41):** Symmetric `transcript::parse_transcript_telemetry` / `load_usage` extractor for `agy` `PLANNER_RESPONSE` entries (`model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, deduplicated `step_index`, turns), `EngineConfig::split_model_effort`, unified `hydrate_session_blocking` executed prior to `create_subprocess_session`, backend-compatible model/effort inheritance that isolates global `user_config` on `/resume`, and stale local telemetry reconciliation against newer external `agy` / `opencode` runs.
 - [ ] **Multi-Harness `/compact` Orchestration (Card #29):** Native `/compact` command with explicit per-backend semantics (two-phase disconnect + one-shot `agy --conversation <UUID> --print "/compact"` + hot-respawn for `BackendKind::Agy`; verified native compaction or explicit notice for `BackendKind::OpenCode`).
@@ -272,6 +272,11 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Unified `history.db` Index & Partitioned Store (`sessions.rs`, `sync.rs`, `worker.rs`):** Added explicit `backend` and monotonic `title_source` (`Default < Provisional < Semantic < Custom`) columns with migration backfill, single-worker deterministic SQLite warmup (`pinned_titles` + `known_models`), negative probe cache (`probed_empty`), and batched WAL upserts (`BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK`).
 - [x] **External OpenCode Discovery & Message Hydration (`opencode.rs`, `src/ui/history.rs`):** Read-only discovery of top-level unarchived OpenCode `session_v2` rows (ms-to-sec timestamp normalization, `model`/`variant` effort parsing, placeholder title filtering) and full `session_message` multi-block hydration (`user`, `thought`, `tool`, `assistant` + `TurnMeta`).
 - [x] **Monotonic Title Auto-Upgrade & Unified `/resume` (`TabState`, `resume.rs`, `stream.rs`, `tabs.rs`, `select.rs`):** Provisional first-prompt tab titles automatically upgrade when delayed semantic titles arrive from `Agy` or `OpenCode` while preserving `/rename` (`TitleSource::Custom`), and `/resume` displays unified `[Agy]` / `[OpenCode]` engine badges with badge-aware truncation/filtering and explicit backend/effort resolution on `respawn_active_session`.
+
+### 4.15 OpenCode Global Stats Subpage, Two-Step `/resume` Deletion, and Wrap Consolidation (Card #35 - v0.20.0)
+- [x] **OpenCode `/quota` Global Usage & Tool Stats (`stats.rs`, `opencode_api.rs`, `cli.rs`, `fetch.rs`):** Added asynchronous `Global Usage & Tool Stats` subpage (`opencode stats --json --models --tools --cost`) reachable via `g` / `Tab`, non-blocking background Go credential resolution (`OPENCODE_FETCH_STATE` + `OpenCodeFetchGuard`), unified POSIX-isolated `run_bounded_command` for bounded subprocess execution, finite percent guards, and waiter-queue coalescing (`QUOTA_FETCH_STATE` / `STATS_FETCH_STATE`).
+- [x] **Two-Step `/resume` Deletion & Tombstones (`select/mod.rs`, `select/render.rs`, `sessions.rs`, `worker.rs`, `sync.rs`):** Partitioned `DialogSelect` into `select/mod.rs` and `select/render.rs` with two-step deletion (`Delete` / `Ctrl+D` -> `Confirm delete?`), open-tab protection preserving search queries, persisted `deleted_sessions` tombstones with unified `ext-` prefix normalization, non-blocking `PromptHistory::drop` DB-only flush, and asynchronous `opencode session delete` cleanup.
+- [x] **Wrapping, Modal Layout, and Command Cleanup (`markdown/wrap.rs`, `markdown/render.rs`, `app/render/input.rs`, `commands/`):** Shared visual word-wrap helper across Markdown tables, indentation-preserving `CodeBlock` sections, wrapped `UsageModal` descriptions, and Welcome/chat `PromptEditor` input boxes; standardized modal header/`esc ` alignment; removed obsolete `/diff` viewer and `/sidebar` slash command while preserving `Ctrl+B` sidebar toggle.
 
 ---
 
@@ -386,26 +391,25 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (26 Done, 9 Todo)
+## 6. Project Board #8 Snapshot (27 Done, 8 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.19.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.20.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 26 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#34`, `#38`, `#39`, `#40`, `#41`.
+### Completed Milestones (`Done` — 27 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#34`, `#35`, `#38`, `#39`, `#40`, `#41`.
 
-### Active `Todo` Queue (9 Cards)
+### Active `Todo` Queue (8 Cards)
 
 #### Session Sync, Telemetry & Sidebar Tools
-4. **#35 (`priority:p2-medium`, `area:core`, `area:ui`):** Internal `/quota` global statistics subpage for OpenCode (`opencode stats --json` via `Enter` / `Esc`) and two-step session deletion in `/resume`.
-5. **#36 (`priority:p2-medium`, `area:core`, `area:ui`):** Sidebar local operator tools (zero-LLM clickable quick actions and PGID-isolated `!<cmd>` mini-executor with optional context injection).
-6. **#29 (`priority:p2-medium`, `area:core`, `area:ui`):** Multi-harness `/compact` orchestration (`AgyEngine` two-phase one-shot + hot-respawn vs explicit `OpenCodeEngine` semantics).
+1. **#36 (`priority:p2-medium`, `area:core`, `area:ui`):** Sidebar local operator tools (zero-LLM clickable quick actions and PGID-isolated `!<cmd>` mini-executor with optional context injection).
+2. **#29 (`priority:p2-medium`, `area:core`, `area:ui`):** Multi-harness `/compact` orchestration (`AgyEngine` two-phase one-shot + hot-respawn vs explicit `OpenCodeEngine` semantics).
 
 #### Editor, Search, Skills & Modal Workflows
-8. **#37 (`priority:p2-medium`, `area:ui`):** Flexible prompt input box with visual word-wrap, dynamic responsive height, and volume-aware paste collapsing (`[Pasted ...]`).
-9. **#30 (`priority:p2-medium`, `area:ui`):** Incremental in-tab search and highlight over L1/L2 `RenderCache` (`Ctrl+/`).
-10. **#31 (`priority:p2-medium`, `area:core`, `area:ui`):** `@file#Lstart-Lend` context slice expansion on submission and `--file` attachment wiring in `build_opencode_args`.
-11. **#32 (`priority:p2-medium`, `area:core`, `area:ui`):** Asynchronous local `SKILL.md` discovery and `/skills` modal expansion into `PromptEditor`.
-12. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
+3. **#37 (`priority:p2-medium`, `area:ui`):** Flexible prompt input box with visual word-wrap, dynamic responsive height, and volume-aware paste collapsing (`[Pasted ...]`).
+4. **#30 (`priority:p2-medium`, `area:ui`):** Incremental in-tab search and highlight over L1/L2 `RenderCache` (`Ctrl+/`).
+5. **#31 (`priority:p2-medium`, `area:core`, `area:ui`):** `@file#Lstart-Lend` context slice expansion on submission and `--file` attachment wiring in `build_opencode_args`.
+6. **#32 (`priority:p2-medium`, `area:core`, `area:ui`):** Asynchronous local `SKILL.md` discovery and `/skills` modal expansion into `PromptEditor`.
+7. **#23 (`priority:p2-medium`, `area:core`, `area:ui`):** `/mode` selector and dynamic switching (`auto`, `plan`, `accept-edits`) with explicit per-backend semantics for `AgyEngine` vs `OpenCodeEngine`.
 
 #### Future Architecture RFC
-15. **#33 (`priority:p3-low`, `area:core`, `documentation`):** Architectural RFC and controlled PoC for optional ACP transport (`opencode acp` and `agy acp --stdio`) in `.agents/docs/acp_architecture.md` without altering the default `AgyEngine` path.
+8. **#33 (`priority:p3-low`, `area:core`, `documentation`):** Architectural RFC and controlled PoC for optional ACP transport (`opencode acp` and `agy acp --stdio`) in `.agents/docs/acp_architecture.md` without altering the default `AgyEngine` path.
