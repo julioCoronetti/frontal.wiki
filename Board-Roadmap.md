@@ -117,7 +117,7 @@ The cross-analysis between the simplicity of `agy` and the sophistication of `op
 
 ---
 
-## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.18.0, 262 tests)
+## 4. Consolidated Architectural Capabilities and Quality Criteria (v0.19.0, 262 tests)
 
 Frontal's architecture is organized into modular capability domains, evolving in a continuous workflow driven by Project Board cards under strict invariance and quality criteria.
 
@@ -381,17 +381,16 @@ Based on empirical visual tests in the real terminal, the following 5 points wer
 
 ---
 
-## 6. Project Board #8 Snapshot (25 Done, 10 Todo)
+## 6. Project Board #8 Snapshot (26 Done, 9 Todo)
 
-Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.18.0` (`FrontalEngine` multi-harness architecture).
+Summary of the active backlog on [Project Board #8](https://github.com/users/julioCoronetti/projects/8) aligned with `v0.19.0` (`FrontalEngine` multi-harness architecture).
 
-### Completed Milestones (`Done` — 25 Cards)
-- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#38`, `#39`, `#40`, `#41`.
+### Completed Milestones (`Done` — 26 Cards)
+- `#1`, `#2`, `#5`, `#6`, `#7`, `#12`, `#13`, `#14`, `#15`, `#16`, `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#24`, `#25`, `#26`, `#27`, `#28`, `#34`, `#38`, `#39`, `#40`, `#41`.
 
-### Active `Todo` Queue (10 Cards)
+### Active `Todo` Queue (9 Cards)
 
 #### Session Sync, Telemetry & Sidebar Tools
-3. **#34 (`priority:p2-medium`, `area:core`):** Unified session indexing and background synchronization across Frontal (`history.db`), `agy`, and `opencode` (`opencode session list`/`export`), including automatic tab title refresh once the engine generates a semantic title.
 4. **#35 (`priority:p2-medium`, `area:core`, `area:ui`):** Internal `/quota` global statistics subpage for OpenCode (`opencode stats --json` via `Enter` / `Esc`) and two-step session deletion in `/resume`.
 5. **#36 (`priority:p2-medium`, `area:core`, `area:ui`):** Sidebar local operator tools (zero-LLM clickable quick actions and PGID-isolated `!<cmd>` mini-executor with optional context injection).
 6. **#29 (`priority:p2-medium`, `area:core`, `area:ui`):** Multi-harness `/compact` orchestration (`AgyEngine` two-phase one-shot + hot-respawn vs explicit `OpenCodeEngine` semantics).

@@ -52,7 +52,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
   - Engine implementations: `AcpEngine` (`agy acp --stdio` bidirectional JSON-RPC 2.0 with non-blocking stdin writer and auto permission/multimodal image handling), `AgyEngine` (`stream-json`), `OpenCodeEngine`, and `FixtureReplayEngine` (deterministic test replays).
 - **Session Multiplexing (`session.rs`):** Session registry and routing via `SessionManager` and `SessionId`.
 - **System Clipboard Driver (`clipboard.rs`):** Native text and RGBA image clipboard integration via `arboard` with zero-dependency PNG encoding into `~/.frontal/cache/media/`, thread-isolated fallback, and OSC 52 escape sequences.
-- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with dedicated background worker (`worker.rs`), RAII `Drop` and shutdown flush (`PromptHistory`), non-blocking external `conversation_summaries.db` cache with `custom_title` preservation, JSONL transcript parser (`TranscriptBlock`), and per-conversation message/telemetry storage (`messages.rs`, `telemetry.rs`) for cross-engine resume.
+- **Persistence & History (`history/`):** Embedded SQLite in WAL mode with dedicated background worker (`worker.rs`), partitioned session store (`sessions.rs`), external Agy/OpenCode synchronization (`sync.rs`), RAII `Drop` and shutdown flush (`PromptHistory`), unified `sessions` index (`backend` and monotonic `TitleSource`), non-blocking external `conversation_summaries.db` and `opencode.db` (`session_v2` / `session_message`) caches with `custom_title` preservation, JSONL transcript parser (`TranscriptBlock`), and per-conversation message/telemetry storage (`messages.rs`, `telemetry.rs`) for cross-engine resume.
 
 ### 2.3 Two-Level Render Cache and Markdown (`src/ui/cache/` & `src/ui/markdown/`)
 - **Level 1 (Semantic / Immutable):** Finalized messages generate `MessageBlock` nodes (User, Assistant, Thought, Tool, Error) with incremental `pulldown-cmark` parsing (`src/ui/markdown/`) and syntax highlighted incrementally via `syntect` with checkpoints saved per line. Defensive `clamp_tool_output` bounds tool outputs to 100 head + 50 tail lines and 2,048 UTF-8 chars per line using $O(1)$ streaming memory.
@@ -76,7 +76,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 - **Model and Effort Selector (`src/ui/modal/model_effort/`):** Partitioned into `mod.rs` (state, search, and effort navigation) and `render.rs` (visual slider and catalog display).
 - **Commands Modal (`Ctrl + P`):** Instant access to all harness routines and actions implemented on top of `DialogSelect`.
 - **Integrated Diff Viewer (`src/ui/diff.rs`):** Code diff viewing and navigation with syntax highlighting for additions and removals.
-- **Session Resume Selector (`/resume`):** Conversation resumption dialog querying SQLite WAL with UUID deduplication, instant search, mouse support, backend derivation from the conversation id, pre-spawn model/effort/telemetry hydration (`hydrate_session_blocking`, `transcript::load_usage`, `opencode::load_usage`) with backend compatibility guards and isolated `user_config`, and history hydration from the Agy transcript or the Frontal message store.
+- **Session Resume Selector (`/resume`):** Unified conversation resumption dialog querying SQLite WAL and external Agy/OpenCode stores with UUID deduplication, instant search (including engine badges `[Agy]` / `[OpenCode]`), mouse support, explicit `backend` index lookup before prefix fallback, automatic provisional-to-semantic tab title upgrades preserving `/rename`, pre-spawn model/effort/telemetry hydration (`hydrate_session_blocking`, `transcript::load_usage`, `opencode::load_usage`, `opencode::query_opencode_model`) with backend compatibility guards and isolated `user_config`, and history hydration from Agy `transcript.jsonl`, OpenCode `opencode.db` (`session_message`), or the Frontal message store.
 - **Model Quota Panel (`/quota` via `src/ui/modal/usage/`):** Real-time inspection of weekly and windowed model quota limits with isolated subprocess extraction, proportional fill bar, and 60-second TTL cache.
 
 ### 2.7 Visual Layout, Welcome State, and Context Sidebar (`src/ui/app/render/`)
@@ -111,7 +111,7 @@ Frontal was built upon reverse-engineering insights from the Antigravity CLI (`a
 
 ## 4. Test Coverage and Quality Gates
 
-Frontal's automated test suite (version `0.18.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 262 passed tests:
+Frontal's automated test suite (version `0.19.0`) compiles into a single integration binary (`tests/suite.rs`) and is partitioned across 8 hermetic domains with 262 passed tests:
 
 | Test Domain | Count | Validation Scope |
 | :--- | :--- | :--- |
