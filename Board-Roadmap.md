@@ -268,6 +268,11 @@ Frontal's architecture is organized into modular capability domains, evolving in
 - [x] **Removal of `/interrupt` & `Ctrl+C` Turn Coupling:** Removed `/interrupt` from autocomplete, `/help`, and `CommandsModal`, and decoupled active-turn interruption from `Ctrl+C` (retaining selection copy, input clear, and double-`Ctrl+C` quit).
 - [x] **Double-`Esc` State Machine & 60 FPS Expiry:** Per-tab `esc_armed_at` timestamp with `INTERRUPT_ARM_TIMEOUT` (`1500 ms`), strict `Esc` precedence (modals -> popover -> selections -> arm/confirm), automatic ticker expiration, `Thinking...  esc again to interrupt` hint in `TEXT_INTERRUPT_HINT` with narrow-width fallbacks, and a muted `Prompt interrupted` turn-footer block (`BlockKind::Interrupted` in `TEXT_MUTED`).
 
+### 4.14 Unified Session Indexing, OpenCode Discovery/Hydration, and Title Provenance (Card #34 - v0.19.0)
+- [x] **Unified `history.db` Index & Partitioned Store (`sessions.rs`, `sync.rs`, `worker.rs`):** Added explicit `backend` and monotonic `title_source` (`Default < Provisional < Semantic < Custom`) columns with migration backfill, single-worker deterministic SQLite warmup (`pinned_titles` + `known_models`), negative probe cache (`probed_empty`), and batched WAL upserts (`BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK`).
+- [x] **External OpenCode Discovery & Message Hydration (`opencode.rs`, `src/ui/history.rs`):** Read-only discovery of top-level unarchived OpenCode `session_v2` rows (ms-to-sec timestamp normalization, `model`/`variant` effort parsing, placeholder title filtering) and full `session_message` multi-block hydration (`user`, `thought`, `tool`, `assistant` + `TurnMeta`).
+- [x] **Monotonic Title Auto-Upgrade & Unified `/resume` (`TabState`, `resume.rs`, `stream.rs`, `tabs.rs`, `select.rs`):** Provisional first-prompt tab titles automatically upgrade when delayed semantic titles arrive from `Agy` or `OpenCode` while preserving `/rename` (`TitleSource::Custom`), and `/resume` displays unified `[Agy]` / `[OpenCode]` engine badges with badge-aware truncation/filtering and explicit backend/effort resolution on `respawn_active_session`.
+
 ---
 
 ## 5. Future Feature Specifications (RFCs & Extensibility)
