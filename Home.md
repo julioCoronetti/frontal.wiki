@@ -1,27 +1,68 @@
-# Frontal - Terminal Harness
+# Frontal
 
-## 1. Overview
-Frontal is a decoupled, high-performance, asynchronous terminal user interface (TUI) for the Antigravity CLI (`agy`) and engines compatible with the `stream-json` protocol.
+**Frontal** (`0.20.0`) is an asynchronous, decoupled Terminal User Interface (TUI) harness written in **Rust** for driving agentic CLI engines at a stable **60 FPS** with zero external runtime dependencies.
 
-The project goal is to build a fast, responsive, and deterministic harness, combining the performance and decoupling of `agy` with the reactive, modular, and persistence capabilities observed in `OpenCode`.
+## 1. Purpose & Multi-Engine Scope
+
+Frontal separates terminal presentation from AI engine execution by communicating with child CLI processes over structured pipes (`stdin`/`stdout`), keeping the UI responsive under heavy token streaming and isolating subprocess lifecycles from the terminal.
+
+- **Primary Engine (`agy`)**: Supports persistent bidirectional `stream-json` NDJSON (`AgyEngine`) and `agy acp --stdio` JSON-RPC 2.0 (`AcpEngine`) for multimodal image attachments.
+- **Secondary Engine (`opencode`)**: Supports per-turn execution via `opencode run --format json` (`OpenCodeEngine`), dynamic runtime model discovery (`opencode models`), and unified `/model`, `/quota`, and `/resume` workflows.
+- **Verification**: Validated by **276 tests** across 8 hermetic integration domains.
 
 ---
 
-## 2. Documentation Structure
+## 2. Core Architectural Invariants
 
-### Reference Specifications
-- **[[Agy]]**: Central technical specifications hub for the Antigravity CLI (`agy`).
-  - [[Agy-Architecture]]: General architecture, Go binary, and `stream-json` protocol.
-  - [[Agy-Backend]]: Cortex engine, turn lifecycle, tools, security, and SQLite.
-  - [[Agy-UI]]: Technical dossier of the TUI interface (Bubble Tea, 48 models, keybindings, EditArea, and viewports).
-- **[[OpenCode]]**: Central technical specifications hub for OpenCode.
-  - [[OpenCode-Architecture]]: General architecture, 34-package topology, Effect-TS runtime, process model (Worker RPC), context lifecycle (`CONTEXT.md`), and relational SQLite database.
-  - [[OpenCode-Backend]]: Turn engine (`SessionPrompt.run`), streaming (`SessionProcessor`), tool catalog, 50 KB bounding, shadow Git snapshots, Event Sourcing, and prompt caching.
-  - [[OpenCode-UI]]: Technical dossier of the TUI interface (SolidJS + OpenTUI, 28 Context Providers, flexbox viewport, extmarks in prompt, autocomplete, 33 themes, keymap, and diff viewer).
+1. **$O(1)$ Two-Level Render Cache**: Consolidated turns are stored as immutable AST blocks (`MessageBlock`) in L1, while L2 caches width-wrapped visual lines indexed by `(width, revision)`, recalculating layout only on terminal resize or block collapse/expand.
+2. **Non-Blocking 60 FPS Event Loop**: The `tokio::select!` UI loop in `src/ui/mod.rs` performs zero synchronous disk I/O, SQLite queries, or subprocess scans; clipboard, history, file search, and quota fetches run off-thread.
+3. **$O(1)$ Multi-Session `TabState`**: Every session encapsulates its state in `TabState`. `App` accesses the active tab via index and `Deref`/`DerefMut` without memory swaps, routing active and background streams through `TabState::apply_stream_event`.
+4. **POSIX Subprocess Isolation**: Child engines spawn in dedicated process groups (`setpgid(0, 0)`) with `PR_SET_PDEATHSIG(libc::SIGTERM)` and terminate through ordered `killpg` escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
+5. **Deterministic Terminal Ergonomics**: Sticky scroll viewport, collapsed multi-line paste pills (`> 5` lines), atomic `@file` / `/command` / `[Image #N]` extmarks, and double-`Esc` active-turn interruption (`1500 ms` confirmation window).
 
-### Official Frontal Architecture
-- **[[Frontal-Architecture]]**: Technical dossier of the Rust implementation (v0.20.0), module topology, 60 FPS L2 cache, multi-session tab management, modals, Atlas Crimson visual theme, and unified suite with 276 tests across 8 domains.
+---
 
-### Project and Planning
-- [[Board-Roadmap]]: Architectural planning, official Rust technology stack, decision matrix, consolidated capabilities (v0.20.0, 276 tests), and continuous evolution via Project Board cards.
-- [[Legacy]]: Record and documentation of the v0.1 prototype (Python / Textual).
+## 3. Technology Stack (Rust)
+
+| Layer | Crate / Library | Technical Role |
+| :--- | :--- | :--- |
+| **Presentation & TUI** | `ratatui` + `crossterm` | Immediate-mode double-buffered rendering, TrueColor, and raw-mode input events. |
+| **Async Runtime & IPC** | `tokio` + `tokio-util` | Subprocess orchestration, MPSC channels, and 16 MB `LinesCodec` NDJSON framing. |
+| **Serialization** | `serde` + `serde_json` | Typed deserialization for `stream-json` and JSON-RPC 2.0 ACP payloads. |
+| **Prompt Editor** | `ropey` + Extmark Table | B-Tree text buffer supporting atomic mentions, media pills, and paste folding. |
+| **Markdown Parsing** | `pulldown-cmark` | Incremental CommonMark streaming parser producing modular `MessageBlock` nodes. |
+| **Syntax Highlighting** | `syntect` | Incremental line-by-line highlighting with saved parse/highlight checkpoints. |
+| **Local Persistence** | `rusqlite` (WAL) | Embedded SQLite store for prompt history, unified session index, and telemetry. |
+| **Clipboard** | `arboard` + OSC 52 | Native text and RGBA-to-PNG clipboard capture plus OSC 52 remote fallback. |
+| **Process Control** | `libc` | POSIX process group leadership (`setpgid`/`killpg`) and parent-death signaling. |
+| **Buffers & Streams** | `bytes` + `futures-util` | Zero-overhead framing buffers and async stream combinators. |
+
+---
+
+## 4. Quickstart & CLI
+
+```bash
+# Build release binary
+cargo build --release
+
+# Run full integration suite (276 tests)
+cargo test --quiet
+
+# Launch interactive TUI
+cargo run --release
+
+# Select model, effort, and mode, or override engine binaries
+cargo run --release -- --model gemini-3.8-flash-high --effort high --mode plan
+cargo run --release -- --agy-bin /path/to/agy --opencode-bin /path/to/opencode
+
+# Resume an existing conversation or run headless
+cargo run --release -- --conversation <ID>
+cargo run --release -- --headless -p "Summarize the repository architecture"
+```
+
+---
+
+## 5. Navigation
+
+- **[[Frontal-Architecture]]**: System topology diagram, multi-engine adapters (`AgyEngine`, `AcpEngine`, `OpenCodeEngine`), module layers, Atlas Crimson theme, and test domain matrix.
+- **[GitHub Project Board #8](https://github.com/users/julioCoronetti/projects/8)**: Live backlog and milestone tracking.
