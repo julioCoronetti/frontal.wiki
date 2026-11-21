@@ -98,16 +98,15 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 ## 5. Test Coverage & Quality Gates
 
-Frontal (`0.20.0`) enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and **276 tests** compiled as a single integration binary (`tests/suite.rs`) across 8 hermetic domains:
+Frontal (`0.20.0`) enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and an 8-domain hermetic test suite compiled as a single integration binary (`tests/suite.rs`):
 
-| Test Domain | Count | Verification Scope |
-| :--- | :--- | :--- |
-| `tests/domains/architecture.rs` | 4 tests | 500-line ceiling, zero comments, scanner matrix, metadata sync. |
-| `tests/domains/protocol_and_cli.rs` | 21 tests | `stream-json` & OpenCode NDJSON decoding, 16 MB framing, CLI flags. |
-| `tests/domains/engine_and_session/` | 35 tests | `AgyEngine`, `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
-| `tests/domains/cache_and_markdown/` | 30 tests | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect`, tool cards & table wrap. |
-| `tests/domains/viewport_and_clipboard.rs` | 16 tests | Sticky scroll, prefix-stripped selection, UTF-8 wrap, OSC 52, notifications. |
-| `tests/domains/editor_and_history/` | 36 tests | `ropey` editor, atomic extmarks, paste pills, PNG clipboard media, SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | 94 tests | Tab lifecycle, background streaming, `DialogSelect`, `/model`, `/quota`, `/resume` deletion. |
-| `tests/domains/tui_integration/` | 40 tests | Hero welcome layout, visual input wrap, double-`Esc`, Context Sidebar, adversarial sizes. |
-| **Total** | **276 tests** | **100% passing, zero Clippy warnings, zero comments in Rust source.** |
+| Test Domain | Verification Scope |
+| :--- | :--- |
+| `tests/domains/architecture.rs` | 500-line ceiling, zero comments, scanner matrix, metadata sync. |
+| `tests/domains/protocol_and_cli.rs` | `stream-json` & OpenCode NDJSON decoding, 16 MB framing, CLI flags. |
+| `tests/domains/engine_and_session/` | `AgyEngine`, `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
+| `tests/domains/cache_and_markdown/` | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect`, tool cards & table wrap. |
+| `tests/domains/viewport_and_clipboard.rs` | Sticky scroll, prefix-stripped selection, UTF-8 wrap, OSC 52, notifications. |
+| `tests/domains/editor_and_history/` | `ropey` editor, atomic extmarks, paste pills, PNG clipboard media, SQLite WAL. |
+| `tests/domains/tabs_and_modals/` | Tab lifecycle, background streaming, `DialogSelect`, `/model`, `/quota`, `/resume` deletion. |
+| `tests/domains/tui_integration/` | Hero welcome layout, visual input wrap, double-`Esc`, Context Sidebar, adversarial sizes. |

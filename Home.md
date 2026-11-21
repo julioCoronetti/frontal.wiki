@@ -8,7 +8,7 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 
 - **Primary Engine (`agy`)**: Supports persistent bidirectional `stream-json` NDJSON (`AgyEngine`) and `agy acp --stdio` JSON-RPC 2.0 (`AcpEngine`) for multimodal image attachments.
 - **Secondary Engine (`opencode`)**: Supports per-turn execution via `opencode run --format json` (`OpenCodeEngine`), dynamic runtime model discovery (`opencode models`), and unified `/model`, `/quota`, and `/resume` workflows.
-- **Verification**: Validated by **276 tests** across 8 hermetic integration domains.
+- **Verification**: Validated across 8 hermetic integration domains (`tests/suite.rs`).
 
 ---
 
@@ -45,7 +45,7 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 # Build release binary
 cargo build --release
 
-# Run full integration suite (276 tests)
+# Run full integration suite across 8 domains
 cargo test --quiet
 
 # Launch interactive TUI
