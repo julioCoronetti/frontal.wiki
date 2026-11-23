@@ -27,11 +27,11 @@ Technical specification of the **Frontal** Rust harness, covering system topolog
 +-----------------------------------------|---------------------------------------------+
                                           | POSIX Pipes (stdin / stdout / stderr)
         +---------------------------------+---------------------------------+
-        v                                 v                                 v
-+---------------------+       +-------------------------+       +-----------------------+
-| AgyEngine           |       | AcpEngine               |       | OpenCodeEngine        |
-| (agy stream-json)   |       | (agy acp --stdio RPC)   |       | (opencode run --json) |
-+---------------------+       +-------------------------+       +-----------------------+
+        v                                                                   v
++-------------------------+                                     +-----------------------+
+| AcpEngine               |                                     | OpenCodeEngine        |
+| (agy acp --stdio RPC)   |                                     | (opencode run --json) |
++-------------------------+                                     +-----------------------+
 ```
 
 ---
@@ -44,10 +44,9 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 | Engine | Module | Process Model | Wire Protocol & Media Handling |
 | :--- | :--- | :--- | :--- |
-| **`AgyEngine`** | `src/infra/engine/agy.rs` | Persistent bidirectional pipe daemon | `AgyStreamParser` (`src/core/protocol/agy.rs`) decodes `stream-json` NDJSON (`init`, `step_update`, `result`). |
 | **`AcpEngine`** | `src/infra/engine/acp/` | Persistent `agy acp --stdio` process | JSON-RPC 2.0 (`src/core/protocol/acp.rs`) with non-blocking `stdin` writer, async permission auto-approval, and RFC 4648 Base64 `ImageContentBlock` payloads. |
 | **`OpenCodeEngine`** | `src/infra/engine/opencode.rs` | Lazy-spawned per-turn ephemeral supervisor | `opencode run --format json --thinking` (`--auto` in `auto` mode, `--agent plan` in `plan` mode) with `--file` media flags; `OpenCodeStreamParser` (`src/core/protocol/opencode.rs`) maps `step_start`, `text`, `reasoning`, `tool_use` (64-bit FNV-1a `callID` hash), and `step_finish` (step usage summed at engine level into terminal `StreamEvent::Result`). Clean exit (`0`) ends the turn without emitting `ProcessExited`. |
-| **`FixtureReplayEngine`** | `src/infra/transport/mod.rs` | In-process replay | Deterministic `.ndjson` event replay for hermetic integration tests. |
+| **`FixtureReplayEngine`** | `src/infra/transport/replay.rs` | In-process replay | Deterministic `.ndjson` event replay via `AgyStreamParser` / `OpenCodeStreamParser` for hermetic integration tests. |
 
 ### 2.2 Cross-Engine Isolation & Model Discovery
 
@@ -104,7 +103,7 @@ Frontal (`0.21.0`) enforces zero comments in `.rs` files, a 500-line ceiling per
 | :--- | :--- |
 | `tests/domains/architecture.rs` | 500-line ceiling, zero comments, scanner matrix, metadata sync. |
 | `tests/domains/protocol_and_cli.rs` | `stream-json` & OpenCode NDJSON decoding, 16 MB framing, CLI flags. |
-| `tests/domains/engine_and_session/` | `AgyEngine`, `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
+| `tests/domains/engine_and_session/` | `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
 | `tests/domains/cache_and_markdown/` | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect`, tool cards & table wrap. |
 | `tests/domains/viewport_and_clipboard.rs` | Sticky scroll, prefix-stripped selection, UTF-8 wrap, OSC 52, notifications. |
 | `tests/domains/editor_and_history/` | `ropey` editor, atomic extmarks, paste pills, PNG clipboard media, SQLite WAL. |

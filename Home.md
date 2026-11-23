@@ -6,7 +6,7 @@
 
 Frontal separates terminal presentation from AI engine execution by communicating with child CLI processes over structured pipes (`stdin`/`stdout`), keeping the UI responsive under heavy token streaming and isolating subprocess lifecycles from the terminal.
 
-- **Primary Engine (`agy`)**: Supports persistent bidirectional `stream-json` NDJSON (`AgyEngine`) and `agy acp --stdio` JSON-RPC 2.0 (`AcpEngine`) for multimodal image attachments.
+- **Primary Engine (`agy`)**: Supports persistent bidirectional `agy acp --stdio` JSON-RPC 2.0 (`AcpEngine`) including multimodal image attachments.
 - **Secondary Engine (`opencode`)**: Supports per-turn execution via `opencode run --format json` (`OpenCodeEngine`), dynamic runtime model discovery (`opencode models`), and unified `/model`, `/quota`, and `/resume` workflows.
 - **Verification**: Validated across 8 hermetic integration domains (`tests/suite.rs`).
 
@@ -64,5 +64,5 @@ cargo run --release -- --headless -p "Summarize the repository architecture"
 
 ## 5. Navigation
 
-- **[[Frontal-Architecture]]**: System topology diagram, multi-engine adapters (`AgyEngine`, `AcpEngine`, `OpenCodeEngine`), module layers, Atlas Crimson theme, and test domain matrix.
+- **[[Frontal-Architecture]]**: System topology diagram, multi-engine adapters (`AcpEngine`, `OpenCodeEngine`), module layers, Atlas Crimson theme, and test domain matrix.
 - **[GitHub Project Board #8](https://github.com/users/julioCoronetti/projects/8)**: Live backlog and milestone tracking.
