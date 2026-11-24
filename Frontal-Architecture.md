@@ -101,7 +101,7 @@ Frontal (`0.21.0`) enforces zero comments in `.rs` files, a 500-line ceiling per
 
 | Test Domain | Verification Scope |
 | :--- | :--- |
-| `tests/domains/architecture.rs` | 500-line ceiling, zero comments, scanner matrix, metadata sync. |
+| `tests/domains/architecture/` | 500-line ceiling, zero comments, layer boundary ratchet, scanner matrix, metadata sync. |
 | `tests/domains/protocol_and_cli.rs` | `stream-json` & OpenCode NDJSON decoding, 16 MB framing, CLI flags. |
 | `tests/domains/engine_and_session/` | `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
 | `tests/domains/cache_and_markdown/` | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect`, tool cards & table wrap. |
