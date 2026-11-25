@@ -17,7 +17,7 @@ Technical specification of the **Frontal** Rust harness, covering system topolog
 |             |                           |                             |               |
 |             v                           v                             v               |
 |   +-------------------------------------------------------------------------------+   |
-|   | App -> TabState (O(1) Deref Index & Viewport Sticky-Scroll State Machine)     |   |
+|   | App -> TabState (O(1) Tab Index & Viewport Sticky-Scroll State Machine)     |   |
 |   +-------------------------------------+-----------------------------------------+   |
 |                                         | tokio::sync::mpsc (SessionEnvelope)         |
 |                                         v                                             |
@@ -38,7 +38,7 @@ Technical specification of the **Frontal** Rust harness, covering system topolog
 
 ## 2. Multi-Engine Multiplexing & Protocol Translation
 
-All engines implement the `FrontalEngine` dispatch contract in `src/infra/session.rs` and emit canonical `StreamEvent` envelopes (`Init`, `StepUpdate`, `Result`, `Error`, `Unknown`) into `TabState::apply_stream_event`, keeping UI rendering decoupled from engine specifics.
+All engines implement the `FrontalEngine` dispatch contract in `src/infra/session/` and emit canonical `StreamEvent` envelopes (`Init`, `StepUpdate`, `Result`, `Error`, `Unknown`) into `TabState::apply_stream_event`, keeping UI rendering decoupled from engine specifics.
 
 ### 2.1 Engine Matrix
 
