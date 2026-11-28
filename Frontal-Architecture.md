@@ -50,7 +50,7 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 ### 2.2 Cross-Engine Isolation & Model Discovery
 
-- **Backend Selection (`BackendKind`)**: `Agy` is the default (`src/core/config.rs`). Switching backend on an active tab clears incompatible `conversation_id` values (`UUID` for Agy vs `ses_*` for OpenCode).
+- **Backend Selection (`BackendKind` & `BackendDescriptor`)**: `Agy` is the default (`src/core/backend.rs`, re-exported by `src/core/config.rs`). Backend-specific I/O, session compatibility, engine spawning, external history hydration, and usage fetching are isolated behind `BackendAdapter` and `BackendRegistry` (`src/infra/backends/{mod.rs,agy.rs,opencode.rs}`). Switching backend on an active tab clears incompatible `conversation_id` values (`UUID` for Agy vs `ses_*` for OpenCode).
 - **Dynamic Model Catalog**: OpenCode models are discovered at runtime via `opencode models` (`src/infra/transport/opencode.rs`) off the UI thread—no static OpenCode model list is hardcoded.
 - **Effort Mapping**: Agy passes `--effort` (`Low`/`Medium`/`High`/`Max`), whereas OpenCode encodes reasoning effort as the `#variant` suffix on `--model` (`Low -> low`, `Medium -> high`, `High -> max`).
 
@@ -62,9 +62,10 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 - **`protocol/`**: Canonical `StreamEvent`, `EngineEvent`, `PromptPayload` (`text` + `media: Vec<MediaItem>`), `AgyStreamParser`, `OpenCodeStreamParser`, and ACP JSON-RPC 2.0 wire types.
 - **`security/`**: Deterministic `DangerAssessment` containment matrix (`shell.rs`, `sql.rs`) intercepting destructive shell (`rm -rf`, `git reset --hard`, `git clean -fd`, `dd`) and SQL (`DROP`, `TRUNCATE`) tool calls, suspending stream processing in `suspended_events` until operator approval via `DangerConfirmationModal`.
 - **`usage/`**: Pure quota, subscription plan, and OpenCode stats domain types and parsers (`mod.rs`, `parse.rs`, `opencode_parse.rs`).
-- **`model_spec.rs`, `model_catalog.rs`, `config.rs`**: Pure domain types for context window resolution (`init`/`step_update`/`result` telemetry -> `[context_windows]` overrides -> provider heuristics), semaphore thresholds, catalog lookups, and `UserConfig` schema without direct filesystem or SQLite I/O.
+- **`backend.rs`, `model_spec.rs`, `model_catalog.rs`, `config.rs`**: Pure domain descriptors (`BackendKind`, `BackendDescriptor`, `ModelIdFormat`, `SessionKey`), context window resolution (`init`/`step_update`/`result` telemetry -> `[context_windows]` overrides -> provider heuristics), semaphore thresholds, mergeable catalog lookups, and `UserConfig` schema without direct filesystem or SQLite I/O.
 
 ### 3.2 Infrastructure & Persistence (`src/infra/`)
+- **`backends/`**: Closed enum-dispatched `BackendRegistry` over `BackendAdapter` (`mod.rs`, `agy.rs`, `opencode.rs`) isolating engine spawn, model discovery & catalog loading, session-ID compatibility, external history loading/hydration/renaming/deletion (`ExternalStoragePaths`), and usage cache/stats dispatch per backend.
 - **`config_store.rs`, `model_catalog.rs`, `fs_search.rs`**: Persistent `~/.frontal/config.toml` load/save store, external model catalog discovery, and background workspace file indexing (`tokio::sync::watch`).
 - **`usage/`**: Instantiated `UsageService` (`mod.rs`, `cli.rs`, `fetch.rs`, `opencode_api.rs`, `stats.rs`) managing Agy OAuth quota fetches, OpenCode Go API calls, OpenCode stats CLI subprocesses, and instance-scoped TTL caches without global mutable state.
 - **`engine/` & `transport/`**: `LinesCodec::new_with_max_length(16 * 1024 * 1024)`, dedicated process groups (`setpgid(0, 0)`), `PR_SET_PDEATHSIG(libc::SIGTERM)` with `getppid()` anti-race guard, dedicated OS PGID reaper thread, and ordered `killpg` escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
@@ -73,7 +74,7 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 ### 3.3 Terminal Interface (`src/ui/`)
 - **`cache/` & `markdown/`**: L1 immutable `MessageBlock` AST + L2 `(width, revision)` visual line cache; incremental `pulldown-cmark` parser, shared indentation-preserving wrapping (`wrap.rs`), `syntect` line checkpoints, $O(1)$-memory `clamp_tool_output` (100 head + 50 tail lines, 2,048 UTF-8 chars/line), and `user_format.rs` media attachment badges (`[Image N]` / ` file `).
-- **`editor/` & `autocomplete.rs`**: `ropey` B-Tree buffer with atomic `@file`, `/command`, and `[Image #N]` extmarks, collapsed bulky pastes (`> 5` lines), and background file search.
+- **`editor/` & `autocomplete.rs`, `commands_registry.rs`**: `ropey` B-Tree buffer with atomic `@file`, `/command`, and `[Image #N]` extmarks, collapsed bulky pastes (`> 5` lines), background file search, and unified `CommandRegistry` driving slash autocomplete, `/commands`, `/help`, `allows_args` validation, and command dispatch.
 - **`tab.rs`, `viewport.rs`, `app/`**: $O(1)$ `TabState` indexing (`Alt+1..9`, `Ctrl+T`, `Ctrl+W`), `OpToken`-guarded background respawn/clipboard tasks, queued terminal escape writes synchronized with `Terminal::draw`, double-`Esc` interruption (`1500 ms` arm window, `BlockKind::Interrupted`), centered Hero welcome state (`35×4` wordmark + `6×6` Atlas Gem, `< 50×16` fallback), responsive Context Sidebar ($\ge 100$ cols, `Ctrl+B` toggle) with narrow-screen footer semaphore gauge, and prefix-stripped clipboard extraction.
 - **`modal/`**: `ModalStack` with backdrop dimming, generic `DialogSelect<T>` with search and mouse support, `/model` unified provider/model selector with effort slider, `/mode` backend-aware execution mode selector (`auto`, `plan`, `accept-edits` on Agy; `auto`, `plan` on OpenCode) with `ACCENT_RUBY` non-default badge and permission gating, `/resume` with `[Agy]`/`[OpenCode]` badges, pre-spawn hydration, and two-step deletion, and `/quota` (`UsageModal`) backed by `infra/usage/UsageService` with UI-owned `RefCell` state fed via `mpsc::try_recv`.
 
