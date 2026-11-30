@@ -85,6 +85,7 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 | Element | Constant | Value | Role |
 | :--- | :--- | :--- | :--- |
 | User Container | `BG_USER_CONTAINER` | `Rgb(24, 15, 28)` (`#180F1C`) | Operator prompt container background. |
+| Context Sidebar | `BG_SIDEBAR` | `Rgb(34, 18, 24)` (`#221218`) | Context sidebar panel background. |
 | Primary Accent | `ACCENT_PRIMARY` | `Rgb(177, 12, 41)` (`#B10C29`) | Logo, active borders, primary selection. |
 | Highlight Accent | `ACCENT_HIGHLIGHT` | `Rgb(255, 59, 80)` (`#FF3B50`) | Active spinner, cursors, inline media markers. |
 | Ruby Accent | `ACCENT_RUBY` | `Rgb(134, 16, 44)` (`#86102C`) | Badges, media extmarks, dialog selection. |
@@ -93,7 +94,7 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 | Muted Text | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadata, shortcuts, collapsed blocks. |
 | Active Tab Surface | `TAB_ACTIVE_BG` | `Rgb(38, 22, 30)` (`#26161E`) | Active tab pill background. |
 | Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Active tab indicator constant. |
-| Backdrop Background | `BACKDROP_BG` | `Color::Black` | Modal dimming background. |
+| Backdrop Background | `BACKDROP_BG` | `Color::Reset` | Modal dimming background (terminal default). |
 | Backdrop Text | `BACKDROP_FG` | `Color::DarkGray` | Dimmed background text under modals. |
 | Interrupt Hint | `TEXT_INTERRUPT_HINT` | `ACCENT_HIGHLIGHT` (`#FF3B50`) | Double-`Esc` active-turn confirmation hint. |
 
