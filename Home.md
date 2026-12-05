@@ -52,7 +52,7 @@ cargo test --quiet
 cargo run --release
 
 # Select model, effort, and mode, or override engine binaries
-cargo run --release -- --model gemini-3.8-flash-high --effort high --mode plan
+cargo run --release -- --model gemini-4-neon --effort high --mode plan
 cargo run --release -- --agy-bin /path/to/agy --opencode-bin /path/to/opencode
 
 # Resume an existing conversation or run headless
@@ -65,4 +65,5 @@ cargo run --release -- --headless -p "Summarize the repository architecture"
 ## 5. Navigation
 
 - **[[Frontal-Architecture]]**: System topology diagram, multi-engine adapters (`AcpEngine`, `OpenCodeEngine`), module layers, Atlas Crimson theme, and test domain matrix.
+- **[ARCHITECTURE.md](https://github.com/julioCoronetti/frontal/blob/main/ARCHITECTURE.md)**: Canonical layer contract, runtime invariants, ADRs, and 10-release structural audit protocol.
 - **[GitHub Project Board #8](https://github.com/users/julioCoronetti/projects/8)**: Live backlog and milestone tracking.
