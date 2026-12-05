@@ -1,6 +1,6 @@
 # Frontal
 
-**Frontal** (`0.21.0`) is an asynchronous, decoupled Terminal User Interface (TUI) harness written in **Rust** for driving agentic CLI engines at a stable **60 FPS** with zero external runtime dependencies.
+**Frontal** (`0.22.0`) is an asynchronous, decoupled Terminal User Interface (TUI) harness written in **Rust** for driving agentic CLI engines at a stable **60 FPS** with zero external runtime dependencies.
 
 ## 1. Purpose & Multi-Engine Scope
 

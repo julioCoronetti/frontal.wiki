@@ -1,4 +1,4 @@
-# Frontal Architecture (`0.21.0`)
+# Frontal Architecture (`0.22.0`)
 
 Technical specification of the **Frontal** Rust harness, covering system topology, multi-engine multiplexing, subsystem layers, visual theming, and verification gates.
 
@@ -102,7 +102,7 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 ## 5. Test Coverage & Quality Gates
 
-Frontal (`0.21.0`) enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and an 8-domain hermetic test suite compiled as a single integration binary (`tests/suite.rs`):
+Frontal (`0.22.0`) enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and an 8-domain hermetic test suite compiled as a single integration binary (`tests/suite.rs`):
 
 | Test Domain | Verification Scope |
 | :--- | :--- |
