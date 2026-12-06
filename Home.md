@@ -1,6 +1,6 @@
 # Frontal
 
-**Frontal** (`0.22.0`) is an asynchronous, decoupled Terminal User Interface (TUI) harness written in **Rust** for driving agentic CLI engines at a stable **60 FPS** with zero external runtime dependencies.
+**Frontal** is an asynchronous, decoupled Terminal User Interface (TUI) harness written in **Rust** for driving agentic CLI engines at a stable **60 FPS** with zero external runtime dependencies (active version defined in `Cargo.toml`).
 
 ## 1. Purpose & Multi-Engine Scope
 
@@ -8,7 +8,7 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 
 - **Primary Engine (`agy`)**: Supports persistent bidirectional `agy acp --stdio` JSON-RPC 2.0 (`AcpEngine`) including multimodal image attachments.
 - **Secondary Engine (`opencode`)**: Supports per-turn execution via `opencode run --format json` (`OpenCodeEngine`), dynamic runtime model discovery (`opencode models`), and unified `/model`, `/quota`, and `/resume` workflows.
-- **Verification**: Validated across 8 hermetic integration domains (`tests/suite.rs`).
+- **Verification**: Validated across hermetic integration test domains (`tests/suite.rs`, indexed in `.agents/feature_map.json`).
 
 ---
 
@@ -24,18 +24,7 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 
 ## 3. Technology Stack (Rust)
 
-| Layer | Crate / Library | Technical Role |
-| :--- | :--- | :--- |
-| **Presentation & TUI** | `ratatui` + `crossterm` | Immediate-mode double-buffered rendering, TrueColor, and raw-mode input events. |
-| **Async Runtime & IPC** | `tokio` + `tokio-util` | Subprocess orchestration, MPSC channels, and 16 MB `LinesCodec` NDJSON framing. |
-| **Serialization** | `serde` + `serde_json` | Typed deserialization for `stream-json` and JSON-RPC 2.0 ACP payloads. |
-| **Prompt Editor** | `ropey` + Extmark Table | B-Tree text buffer supporting atomic mentions, media pills, and paste folding. |
-| **Markdown Parsing** | `pulldown-cmark` | Incremental CommonMark streaming parser producing modular `MessageBlock` nodes. |
-| **Syntax Highlighting** | `syntect` | Incremental line-by-line highlighting with saved parse/highlight checkpoints. |
-| **Local Persistence** | `rusqlite` (WAL) | Embedded SQLite store for prompt history, unified session index, and telemetry. |
-| **Clipboard** | `arboard` + OSC 52 | Native text and RGBA-to-PNG clipboard capture plus OSC 52 remote fallback. |
-| **Process Control** | `libc` | POSIX process group leadership (`setpgid`/`killpg`) and parent-death signaling. |
-| **Buffers & Streams** | `bytes` + `futures-util` | Zero-overhead framing buffers and async stream combinators. |
+Dependencies are strictly allowlisted and mechanically enforced from `Cargo.toml` (`domains::architecture::dependencies`): `ratatui` + `crossterm` (TUI), `tokio` + `tokio-util` + `bytes` + `futures-util` (async IPC/streams), `serde` + `serde_json` (ACP/NDJSON), `ropey` (prompt editor), `pulldown-cmark` + `syntect` (incremental Markdown/highlighting), `rusqlite` (SQLite WAL history), `arboard` (clipboard), and `libc` (POSIX process groups).
 
 ---
 
@@ -45,7 +34,7 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 # Build release binary
 cargo build --release
 
-# Run full integration suite across 8 domains
+# Run full integration suite across all hermetic domains
 cargo test --quiet
 
 # Launch interactive TUI

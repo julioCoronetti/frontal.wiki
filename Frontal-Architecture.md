@@ -1,4 +1,4 @@
-# Frontal Architecture (`0.22.0`)
+# Frontal Architecture
 
 Technical specification of the **Frontal** Rust harness, covering system topology, multi-engine multiplexing, subsystem layers, visual theming, and verification gates.
 
@@ -82,35 +82,10 @@ All engines implement the `FrontalEngine` dispatch contract in `src/infra/sessio
 
 ## 4. Visual Theme (Atlas Crimson)
 
-| Element | Constant | Value | Role |
-| :--- | :--- | :--- | :--- |
-| User Container | `BG_USER_CONTAINER` | `Rgb(24, 15, 28)` (`#180F1C`) | Operator prompt container background. |
-| Context Sidebar | `BG_SIDEBAR` | `Rgb(34, 18, 24)` (`#221218`) | Context sidebar panel background. |
-| Primary Accent | `ACCENT_PRIMARY` | `Rgb(177, 12, 41)` (`#B10C29`) | Logo, active borders, primary selection. |
-| Highlight Accent | `ACCENT_HIGHLIGHT` | `Rgb(255, 59, 80)` (`#FF3B50`) | Active spinner, cursors, inline media markers. |
-| Ruby Accent | `ACCENT_RUBY` | `Rgb(134, 16, 44)` (`#86102C`) | Badges, media extmarks, dialog selection. |
-| Subtle Borders | `BORDER_SUBTLE` | `Rgb(96, 18, 40)` (`#601228`) | Modal frames, inputs, dividers. |
-| Primary Text | `TEXT_PRIMARY` | `Rgb(255, 255, 255)` (`#FFFFFF`) | Primary messages and titles. |
-| Muted Text | `TEXT_MUTED` | `Rgb(140, 125, 136)` (`#8C7D88`) | Metadata, shortcuts, collapsed blocks. |
-| Active Tab Surface | `TAB_ACTIVE_BG` | `Rgb(38, 22, 30)` (`#26161E`) | Active tab pill background. |
-| Active Tab Marker | `TAB_ACTIVE_DOT` | `Rgb(177, 12, 41)` (`#B10C29`) | Active tab indicator constant. |
-| Backdrop Background | `BACKDROP_BG` | `Color::Reset` | Modal dimming background (terminal default). |
-| Backdrop Text | `BACKDROP_FG` | `Color::DarkGray` | Dimmed background text under modals. |
-| Interrupt Hint | `TEXT_INTERRUPT_HINT` | `ACCENT_HIGHLIGHT` (`#FF3B50`) | Double-`Esc` active-turn confirmation hint. |
+Color constants and theme tokens are defined canonically in `src/ui/theme.rs` (Atlas Crimson palette).
 
 ---
 
 ## 5. Test Coverage & Quality Gates
 
-Frontal (`0.22.0`) enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and an 8-domain hermetic test suite compiled as a single integration binary (`tests/suite.rs`):
-
-| Test Domain | Verification Scope |
-| :--- | :--- |
-| `tests/domains/architecture/` | 500-line ceiling, zero comments, layer boundary ratchet, scanner matrix, metadata sync. |
-| `tests/domains/protocol_and_cli.rs` | `stream-json` & OpenCode NDJSON decoding, 16 MB framing, CLI flags. |
-| `tests/domains/engine_and_session/` | `AcpEngine`, `OpenCodeEngine`, POSIX `setpgid`/`killpg`, replay, multimodal payloads. |
-| `tests/domains/cache_and_markdown/` | RenderCache L1/L2 $O(1)$, Markdown streaming, `syntect`, tool cards & table wrap. |
-| `tests/domains/viewport_and_clipboard.rs` | Sticky scroll, prefix-stripped selection, UTF-8 wrap, OSC 52, notifications. |
-| `tests/domains/editor_and_history/` | `ropey` editor, atomic extmarks, paste pills, PNG clipboard media, SQLite WAL. |
-| `tests/domains/tabs_and_modals/` | Tab lifecycle, background streaming, `DialogSelect`, `/model`, `/quota`, `/resume` deletion. |
-| `tests/domains/tui_integration/` | Hero welcome layout, visual input wrap, double-`Esc`, Context Sidebar, adversarial sizes. |
+Frontal enforces zero comments in `.rs` files, a 500-line ceiling per `.rs` file, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` (strict `[lints]` + `clippy.toml`), dependency/DAG/anti-bypass/runtime-safety ratchets, and a hermetic integration test suite compiled as a single binary (`tests/suite.rs`). Active test domains, commands, modals, and backends are generated deterministically into `.agents/feature_map.json` and `.agents/docs/structure.md` via `.agents/scripts/sync_generated.sh`.
