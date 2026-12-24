@@ -17,14 +17,14 @@ Frontal separates terminal presentation from AI engine execution by communicatin
 1. **$O(1)$ Two-Level Render Cache**: Consolidated turns are stored as immutable AST blocks (`MessageBlock`) in L1, while L2 caches width-wrapped visual lines indexed by `(width, revision)`, recalculating layout only on terminal resize or block collapse/expand.
 2. **Non-Blocking 60 FPS Event Loop**: The `tokio::select!` UI loop in `src/ui/mod.rs` performs zero synchronous disk I/O, SQLite queries, or subprocess scans; clipboard, history, file search, and quota fetches run off-thread.
 3. **$O(1)$ Multi-Session `TabState`**: Every session encapsulates its state in `TabState`. `App` accesses the active tab via index and explicit `active_tab()` / `active_tab_mut()` accessors without memory swaps or `Deref`, routing active and background streams through `TabState::apply_stream_event`.
-4. **POSIX Subprocess Isolation**: Child engines spawn in dedicated process groups (`setpgid(0, 0)`) with `PR_SET_PDEATHSIG(libc::SIGTERM)` and terminate through ordered `killpg` escalation (`SIGINT` -> `SIGTERM` -> `SIGKILL`).
+4. **Cross-Platform Subprocess Isolation (ADR-009)**: Child engines spawn in isolated process groups on Unix (`setpgid(0, 0)`, `PR_SET_PDEATHSIG(libc::SIGTERM)`, `killpg` escalation) and zero-dependency Win32 Job Objects on Windows (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `TerminateJobObject`), with non-blocking RAII reaper teardown.
 5. **Deterministic Terminal Ergonomics**: Sticky scroll viewport, collapsed multi-line paste pills (`> 5` lines), atomic `@file` / `/command` / `[Image #N]` extmarks, and double-`Esc` active-turn interruption (`1500 ms` confirmation window).
 
 ---
 
 ## 3. Technology Stack (Rust)
 
-Dependencies are strictly allowlisted and mechanically enforced from `Cargo.toml` (`domains::architecture::dependencies`): `ratatui` + `crossterm` (TUI), `tokio` + `tokio-util` + `bytes` + `futures-util` (async IPC/streams), `serde` + `serde_json` (ACP/NDJSON), `ropey` (prompt editor), `pulldown-cmark` + `syntect` (incremental Markdown/highlighting), `rusqlite` (SQLite WAL history), `arboard` (clipboard), and `libc` (POSIX process groups).
+Dependencies are strictly allowlisted and mechanically enforced from `Cargo.toml` (`domains::architecture::dependencies`): `ratatui` + `crossterm` (TUI), `tokio` + `tokio-util` + `bytes` + `futures-util` (async IPC/streams), `serde` + `serde_json` (ACP/NDJSON), `ropey` (prompt editor), `pulldown-cmark` + `syntect` (incremental Markdown/highlighting), `rusqlite` (SQLite WAL history), `arboard` (clipboard), and `libc` (Unix process groups, scoped under `[target.'cfg(unix)'.dependencies]`).
 
 ---
 
